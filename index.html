@@ -385,7 +385,7 @@ main .journal{height:100%;gap:1.2cqh}
 .pinHeart svg{width:17px;height:17px;filter:drop-shadow(0 2px 3px #c2234826)}
 @media(prefers-reduced-motion:reduce){.journal .axis .rail,.journal .axis .rail button{transition:none}}
 
-/* Alpha 0.4.7: bounded text and consistent album proportions */
+/* Alpha 0.4.8: bounded text and consistent album proportions */
 main .journal{height:calc(100% - 8px)}
 .journal .duet section{min-height:clamp(114px,22cqh,180px)}
 .dayInfo .row{min-width:0;gap:8px}
@@ -410,7 +410,15 @@ main .journal{height:calc(100% - 8px)}
 @container(max-height:470px){.journal .duet .words>span{-webkit-line-clamp:3}.journal .duet section{min-height:93px}.journal .story strong{font-size:19px}.journal .story strong.longTitle{font-size:17px}}
 @container(max-height:350px){.journal .duet .words>span{-webkit-line-clamp:2}.journal .duet section{min-height:72px}.journal .story{min-height:72px}.journal .scrap{grid-template-rows:minmax(0,1fr) minmax(72px,auto)}}
 </style>
-<header></header><main><section class=card>KaramDate · Bu önizleme açılmıyorsa mobil bağlantıyı kullan.</section></main><nav></nav><dialog></dialog><div hidden id=toast></div>
+<style>
+.face,.portrait{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;object-fit:cover;background:#ffe4eb;color:#ac2450;flex:none}
+.avatar:has(.portrait){padding:0;overflow:hidden}.avatar .portrait{width:100%;height:100%}
+.identity{justify-content:flex-start;overflow-wrap:anywhere;margin:10px 0}
+#connection:not([hidden]){position:fixed;left:50%;transform:translateX(-50%);bottom:calc(68px + env(safe-area-inset-bottom));width:max-content;max-width:92vw;background:#6c2942;color:white;font-size:12px;padding:8px 13px;border-radius:18px;z-index:90}
+#faceInput[hidden]{display:none!important}
+#authInfo{overflow-wrap:anywhere}
+@media(max-height:650px){main:has(#authInfo) .welcome{gap:6px}main:has(#authInfo) .hero{padding:9px 14px}main:has(#authInfo) .hero h1{font-size:20px;margin:0}main:has(#authInfo) .card{padding:11px;gap:6px}main:has(#authInfo) button{padding:5px;min-height:33px}}
+</style><button hidden id=connection onclick="refreshDate()"></button><header></header><main><section class=card>KaramDate · Bu önizleme açılmıyorsa mobil bağlantıyı kullan.</section></main><nav></nav><dialog></dialog><div hidden id=toast></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -540,12 +548,141 @@ function msg(t){let el=$('#toast');(dlg.open?dlg:document.body).append(el);el.te
 function popup(title,h){dlg.className="";document.body.append($('#toast'));dlg.innerHTML='<div class=row><h2>'+title+'</h2>'+btn('×','dlg.close()','arrow')+'</div>'+h;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
 function jump(d){day=d;month=d.slice(0,7);tab=0;render()}
 function view(n){dlg.close();tab=n;render();if(n===4&&s.letters?.some(l=>l.by!==i&&!l.read))send({type:'seen',count:s.letters.length})}
+const recoveryLink=location.hash.includes('type=recovery')||new URLSearchParams(location.search).has('recover')
+let photoIDs=new Map(),missingFiles=false,writing=false,pendingRefresh=false,readTask,avatarDraft
+function badge(n){
+ const u=s.users[n]
+ return u?.avatar?'<img src="'+u.avatar+'" alt="Profil fotoğrafı" class=portrait>':esc(Array.from(u?.name||'')[0]?.toLocaleUpperCase('tr'))
+}
+function settings(){
+ const u=s.users[i]
+ popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.4.8</small></div></div><div class=pad>'+
+ btn('Profili düzenle','editIdentity()','primary')+
+ (pair()?btn(s.plus?'Premium · Deneme':'Free · Premium’u dene','premium()','soft')+btn('Tanışma tarihini düzenle','meet()','soft'):btn('Davet kodunu yenile','rotateCode()','soft'))+
+ btn('Hesap ve güvenlik','accountPanel()','soft')+btn('Çıkış yap','logout()')+'</div>')
+}
+function rotateCode(){if(confirm('Eski davet bağlantısı geçersiz olacak. Yenilensin mi?'))send({type:'rotate'})}
+function accountPanel(){
+ popup('Hesap ve güvenlik','<div class=pad>'+btn('Şifre değiştir','passwordForm()','primary')+
+ (s.users.length?btn(pair()?'Eşleşmeyi sonlandır':'Daveti kapat','danger(false)','soft'):'')+
+ (s.users.length?btn('Eski görselleri taşı','migratePhotos()','soft'):'')+btn('Hesabımı sil','danger(true)','pink')+btn('Çıkış yap','logout()')+'</div>')
+}
+async function migratePhotos(){
+ if(!confirm('Eski fotoğraf ve çizimler özel depolamaya taşınacak. Aktarım sırasında bu ekranı açık tut.'))return
+ popup('Görselleri taşı','<p id=progress>Kontrol ediliyor…</p>')
+ const out=$('#progress')
+ try{
+ for(let count=0;dlg.open&&out.isConnected;count++){
+ const r=await api({type:'migrate'})
+ if(r.finished){out.textContent='Aktarım tamamlandı. Bu işlemde taşınan görsel sayısı '+count+'.';break}
+ out.textContent=count+1+' görsel taşındı. Kapatırsan daha sonra devam edebilirsin.'
+ }
+ }catch(e){out.textContent=e.message+' Daha sonra tekrar dene.'}
+}
+function danger(remove){
+ if(remove&&s.users.length)return popup('Önce bağlantıyı kapat','<div class=pad><p>Hesabını silmeden önce aktif eşleşmeyi veya daveti kapat.</p>'+btn('Devam et','danger(false)','soft')+'</div>')
+ const word=remove?'SİL':'AYIR'
+ popup(remove?'Hesabı sil':'Bağlantıyı kapat','<form onsubmit="dangerSubmit(event,'+remove+')"><small>'+(remove?'Giriş hesabın kalıcı olarak silinir. Önceden kapatılmış ortak arşivler sunucuda kalır.':'İkinizin de bu takvime, anılara ve tavşana erişimi sona erer. Uygulamada geri alınamaz. Kayıtlar sunucuda kapalı arşiv olarak kalır. Yeni eşleşme boş başlar.')+'</small><label>Mevcut şifre<input required type=password name=password autocomplete=current-password></label><label>Onay için '+word+' yaz<input required name=confirm autocomplete=off></label><button class=primary>'+(remove?'Kalıcı olarak sil':'Bağlantıyı kapat')+'</button></form>')
+}
+function dangerSubmit(e,remove){
+ e.preventDefault()
+ send({type:remove?'removeAccount':'detach',...Object.fromEntries(new FormData(e.target))})
+}
+function editIdentity(){
+ avatarDraft=undefined
+ popup('Profili düzenle','<form onsubmit="identitySubmit(event)"><div class=row><label class=face id=photoLabel for=faceInput>'+badge(i)+'</label><label class=pink for=faceInput>Fotoğraf seç</label>'+btn('Kaldır','clearPortrait()')+'</div><input hidden type=file id=faceInput accept="image/*" onchange="pickPortrait(this)"><label>İsim<input name=person required maxlength=30 value="'+displayName(i)+'"></label><label>Doğum tarihi<input type=date required name=birth max="'+now()+'" value="'+s.users[i].birth+'"></label><button class=primary>Kaydet</button></form>')
+}
+function clearPortrait(){avatarDraft=null;$('#photoLabel').textContent='+'}
+async function pickPortrait(el){
+ if(!el.files.length)return
+ const url=URL.createObjectURL(el.files[0]),im=new Image(),button=dlg.querySelector('.primary')
+ button.disabled=true
+ try{
+ im.src=url;await im.decode()
+ if(!el.isConnected)return
+ const c=document.createElement('canvas'),side=Math.min(im.width,im.height)
+ c.width=c.height=300
+ c.getContext('2d').drawImage(im,(im.width-side)/2,(im.height-side)/2,side,side,0,0,300,300)
+ avatarDraft=c.toDataURL('image/jpeg',.78)
+ $('#photoLabel').innerHTML='<img class=portrait src="'+avatarDraft+'">'
+ }catch{msg('Fotoğraf açılamadı.')}finally{URL.revokeObjectURL(url);button.disabled=false;el.value=''}
+}
+function identitySubmit(e){
+ e.preventDefault()
+ const f=new FormData(e.target)
+ send({type:'updateProfile',name:f.get('person'),birth:f.get('birth'),avatar:avatarDraft})
+}
+function forgot(){
+ popup('Şifremi unuttum','<form onsubmit="resetLink(event)"><label>E-posta<input type=email name=email autocomplete=email required></label><button class=primary>Bağlantı gönder</button><small role=status></small></form>')
+}
+async function resetLink(e){
+ e.preventDefault()
+ const f=e.target,b=f.querySelector('button');b.disabled=true
+ try{
+ const {error}=await cloud.auth.resetPasswordForEmail(f.elements.email.value.trim(),{redirectTo:base})
+ if(error)throw error
+ f.querySelector('small').textContent='Kayıtlı adresin gelen kutusunu ve spam klasörünü kontrol et.'
+ }catch(err){msg(err.message)}finally{b.disabled=false}
+}
+function passwordForm(){
+ popup('Yeni şifre','<form onsubmit="savePassword(event)"><label>Yeni şifre<input name=pass type=password autocomplete=new-password minlength=8 required></label><label>Tekrar<input name=again type=password autocomplete=new-password required></label><button class=primary>Şifreyi kaydet</button></form>')
+}
+async function savePassword(e){
+ e.preventDefault()
+ const f=e.target,b=f.querySelector('button')
+ if(f.pass.value!==f.again.value)return msg('Şifreler aynı olmalı.')
+ b.disabled=true
+ try{
+ const {error}=await cloud.auth.updateUser({password:f.pass.value})
+ if(error)throw error
+ history.replaceState({},'',base);dlg.close();msg('Şifre güncellendi.')
+ }catch(err){msg(err.message)}finally{b.disabled=false}
+}
+function networkStatus(t){
+ const b=$('#connection')
+ b.textContent=t;b.hidden=!t
+}
+window.addEventListener('offline',()=>networkStatus('Çevrimdışı · Değişiklikler kaydedilmez'))
+window.addEventListener('online',()=>{networkStatus('Bağlanıyor…');refreshDate()})
+window.addEventListener('pageshow',()=>refreshDate())
+function refreshDate(){
+ if(!ready||document.hidden||!navigator.onLine)return
+ if(writing||readTask||dlg.open){pendingRefresh=true;return}
+ send({type:'read'})
+}
+async function send(a){
+ if(!ready)return
+ if(!navigator.onLine)return msg('Çevrimdışısın. Bağlanınca tekrar kaydet.')
+ if(a.type==='read'){
+  if(readTask||writing){pendingRefresh=true;return}
+  pendingRefresh=false
+  readTask=perform(a)
+  try{await readTask}finally{readTask=null;flushRefresh()}
+  return
+ }
+ if(writing)return msg('Önceki işlem sürüyor.')
+ writing=true
+ const rev=version,originalRoom=room
+ try{
+ if(readTask)await readTask
+ if(rev!==version||room!==originalRoom)return msg('Kayıt değişti. Kontrol edip tekrar dene.')
+ if(a.photos){
+ const map=new Map((get(a.id)?.notes[i]?.photos||[]).map((v,j)=>[v,photoIDs.get(a.id)?.[j]]))
+ a={...a,photos:a.photos.map(v=>map.get(v)||v)}
+ if(a.photos.some(v=>v===placeholder))return msg('Eksik fotoğraf var. Bağlantıyı kontrol et.')
+ }
+ await perform(a)
+ }finally{writing=false;flushRefresh()}
+}
+function flushRefresh(){if(pendingRefresh&&!writing&&!dlg.open)setTimeout(refreshDate,100)}
+const placeholder='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
+
 let temporary=false,cloud,version=-1,ready=false,account,channel
 const base=location.origin+location.pathname,files=new Map()
 function loginScreen(){
  $('header').innerHTML='<div class=brand><div class=logo></div>Karam<b>Date</b></div>'
  $('nav').innerHTML=''
- m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.4.7</div><h1>İki kalp,<br>bir takvim.</h1></section><form class="card stack" onsubmit="authenticate(event)"><label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><small id=authInfo role=status></small></form></div>'
+ m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.4.8</div><h1>İki kalp,<br>bir takvim.</h1></section><form class="card stack" onsubmit="authenticate(event)"><label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button><small id=authInfo role=status></small></form></div>'
 }
 async function authenticate(ev){
  ev.preventDefault()
@@ -555,34 +692,53 @@ async function authenticate(ev){
  try{
  const {data:d,error}=ev.submitter?.value==='new'?await cloud.auth.signUp({...data,options:{emailRedirectTo:base}}):await cloud.auth.signInWithPassword(data)
  if(error)throw error
- if(d.session)location.reload()
+ if(d.session){if(invite)sessionStorage.setItem('kdInvite',invite);location.reload()}
  else info.textContent='E-postanı kontrol et. Doğruladıktan sonra bu sayfadan giriş yap.'
  }catch(e){info.textContent=e.message}
 }
-async function logout(){ready=false;await cloud.auth.signOut({scope:'local'});location.replace(base);if(!location.hash)location.reload()}
+async function logout(){
+ ready=false;sessionStorage.removeItem('kdInvite');files.clear()
+ try{await cloud.auth.signOut({scope:'local'})}finally{localStorage.removeItem('karamdate47');history.replaceState({},'',base);location.reload()}
+}
 async function load(){
+ if(invite)sessionStorage.setItem('kdInvite',invite)
+ else invite=sessionStorage.getItem('kdInvite')||''
+ if(!/^[a-f0-9]{32}-[a-f0-9]{32}$/.test(invite))invite=''
+ 
  if(!window.supabase){m.textContent='Bağlantı kurulamadı. İnterneti kontrol edip sayfayı yenile.';return}
  cloud=window.supabase.createClient('https://hznzqgxzvuffhuvjzaaz.supabase.co','sb_publishable_XuuVq4cpqsjQi8NRi8Hffw_mioSESVI',{auth:{storageKey:'karamdate47'}})
  const {data:{session}}=await cloud.auth.getSession()
- if(!session)return loginScreen()
+ if(!session){loginScreen();if(recoveryLink)msg('Bağlantı geçersiz. Yeni bağlantı iste.');return}
  account=session.user.id
  cloud.auth.onAuthStateChange((event,z)=>{if(ready&&z?.user.id!==account)location.reload()})
  m.innerHTML='<section class="card stack">Takvimin açılıyor…'+btn('Yeniden dene','location.reload()','soft')+btn('Çıkış yap','logout()')+'</section>'
  ready=true
+ if(recoveryLink){history.replaceState({},'',base);passwordForm()}
  channel=cloud.channel('kd47-'+account).on('postgres_changes',{event:'*',schema:'public',table:'kd47_signal',filter:'account=eq.'+account},()=>refreshDate()).subscribe()
  await send({type:'read'})
 }
-function refreshDate(){if(ready&&!busy&&!dlg.open&&!document.hidden)send({type:'read'})}
+
 document.addEventListener('visibilitychange',refreshDate)
 dlg.addEventListener('close',()=>setTimeout(refreshDate,250))
-async function api(a){
- const {data,error}=await cloud.functions.invoke('karamdate',{body:{a,version}})
+async function api(a,rev=version){
+ const timeout=new AbortController(),timerId=setTimeout(()=>timeout.abort(),25000)
+ let result
+ try{
+ const {data:{session}}=await cloud.auth.getSession()
+ if(!session||session.user.id!==account)throw Error('Oturumu yenile.')
+ const response=await fetch('https://hznzqgxzvuffhuvjzaaz.supabase.co/functions/v1/karamdate',{method:'POST',headers:{apikey:'sb_publishable_XuuVq4cpqsjQi8NRi8Hffw_mioSESVI',authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({a:{...a,expectedRoom:room},version:missingFiles&&a.type==='read'?-1:rev}),signal:timeout.signal})
+ if(!response.ok)throw Error('Sunucu yanıtı '+response.status+'. Oturumu ve Edge Function ayarlarını kontrol et.')
+ result=await response.json()
+ }finally{clearTimeout(timerId)}
+ const data=result,error=false
  if(error||!data)throw Error('Sunucuya bağlanılamadı. Kurulumu ve oturumu kontrol et.')
  if(data.error)throw Error(data.error)
+ if(data.api!==48)throw Error('Supabase karamdate fonksiyonunu 0.4.8 sürümüne güncelle.')
  return data
 }
 async function hydrate(z){
  const refs=[]
+ for(const u of z.s.users)if(u.avatar)refs.push([u,"avatar",u.avatar])
  for(const e of z.s.events)for(const n of e.notes)if(n)n.photos.forEach((id,j)=>refs.push([n.photos,j,id]))
  for(const l of z.s.letters||[])if(l.pic)refs.push([l,'pic',l.pic])
  const used=new Set(refs.map(r=>r[2]))
@@ -590,45 +746,72 @@ async function hydrate(z){
  const ids=[...used].filter(id=>!files.has(id))
  await Promise.all(Array.from({length:Math.min(4,ids.length)},async()=>{
  while(ids.length){
- const id=ids.pop(),{src}=await api({type:'media',id})
+ try{const id=ids.pop(),{src}=await api({type:'media',id})
  if(!/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(src))throw Error('Görsel alınamadı. Tekrar dene.')
- files.set(id,src)
+ files.set(id,src)}catch{ /* retry missing media on the next read */ }
  }}))
- for(const [obj,k,id] of refs)obj[k]=files.get(id)
+ missingFiles=refs.some(r=>!files.has(r[2]))
+ if(missingFiles)networkStatus('Bazı görseller eksik · Yeniden dene')
+ for(const [obj,k,id] of refs)obj[k]=files.get(id)||placeholder
 }
-async function send(a){
- if(busy)return;busy=true;let before=s.letters?.length||0
+async function perform(a){
+ let before=s.letters?.length||0
  try{
  if(!ready)return
- const z=await api(a)
- if(z.same||!ready)return
+ let z
+ try{z=await api(a)}catch(err){
+ if(!err.message.startsWith('Veriler değişti')||!['save','note','letter','met','updateProfile','yes','no','done','cancel','deleteMeeting'].includes(a.type))throw err
+ const fresh=await api({type:'read'})
+ if(!fresh.s||fresh.room!==room||fresh.i!==i)throw err
+ const prev=get(a.id),next=fresh.s.events.find(e=>e.id===a.id)
+ if(a.id!=null&&(!prev||!next||prev.rev!==next.rev||
+ (a.type==='deleteMeeting'&&prev.noteRev!==next.noteRev)||
+ JSON.stringify(photoIDs.get(a.id))!==JSON.stringify(next.notes[i]?.photos)||
+ prev.notes[i]?.body!==next.notes[i]?.body))throw err
+ if(a.type==='met'&&fresh.s.met!==s.met)throw err
+ if(a.type==='updateProfile')throw err
+ z=await api(a,fresh.version)
+ }
+ if(!ready)return
+ networkStatus('')
+ if(z.deleted){await logout();return}
+ if(z.detached){sessionStorage.removeItem('kdInvite');location.replace(base);location.reload();return}
+ if(z.same)return
+ if(room&&room!==z.room){files.clear();location.replace(base);location.reload();return}
+ if(z.s.users.length){invite='';sessionStorage.removeItem('kdInvite');history.replaceState({},'',base)}
+ 
+ const mediaIndex=new Map(z.s.events.map(e=>[e.id,e.notes[z.i]?.photos?.slice()]))
  await hydrate(z)
- if(a.type==='read'&&dlg.open)return
+ if(a.type==='read'&&dlg.open&&z.room===room&&version>=0){pendingRefresh=true;return}
+ photoIDs=mediaIndex
  ;({s,i,room,version}=z)
  
  if(a.type!=='read'){dlg.close();if(a.type==='save'){day=a.day;month=day.slice(0,7);tab=0}if(a.type==='profile'&&!local){invite='';history.replaceState({},'',base)}}
  if(a.type==='feed')mealtime=performance.now()
  render()
  if(a.type==='letter'){msgPage=0;archive=false;mail();msg('Notun gönderildi ♥')}
- if(a.type==='read'&&(s.letters?.length||0)>before)alertMail()
+ if(a.type==='read'&&(s.letters?.length||0)>before){alertMail();if(tab===4&&s.letters.some(l=>l.by!==i&&!l.read))setTimeout(()=>send({type:'seen',count:s.letters.length}),250)}
  if(a.type==='wear'){boutique(a.item);msg('Dolabın güncellendi.')}
  if(a.type==='feed')msg(s.pet.used[i]===1&&s.pet.used[1-i]>0?'Havuç +5 XP · Birlikte besleme +10 XP':'Havuç verildi · +5 XP')
  if(a.type==='save')msg(a.day>now()?'Plan onaya gönderildi.':'Buluşma anılara kaydedildi.')
  if(a.type==='deleteMeeting'){photos=[];if(selectedMemory===a.id)selectedMemory=null;msg('Buluşma silindi.')}
  if(a.type==='done')note(a.id)
+ if(a.type==='updateProfile')msg('Profil güncellendi.')
+ if(a.type==='rotate')msg('Yeni davet hazır.')
  if(a.type==='note')msg('Anın kaydedildi.')
- }catch(e){msg(e.name==='QuotaExceededError'?'Demo alanı doldu. Daha az fotoğraf seç.':e.message)}finally{busy=false}
+ }catch(e){
+ if(a.type==='read')networkStatus('Bağlantı kesildi · Yeniden dene')
+ else pendingRefresh=true
+ msg(e.name==='AbortError'?'Yanıt gecikti. Tekrar göndermeden önce kaydı kontrol et.':e.message)
+ }
 }
 const displayName=n=>esc(s.users[n]?.name),pair=()=>s.users.length===2,code=()=>local?s.code:room+'-'+s.code
 function profile(join){
  popup(join?'Daveti kabul et':'Profilini oluştur','<form onsubmit="register(event)">'+(join?'<label>Davet kodu veya bağlantısı<input name=code required value="'+esc(local?s.code:invite)+'"></label>':'')+'<label>İsmin<input required name=person maxlength=30 autocomplete=given-name></label><label>Doğum tarihin<input type=date name=birth required max="'+now()+'"></label><button class=primary>Devam et</button></form>')
 }
-function register(ev){ev.preventDefault();let f=new FormData(ev.target),v=f.get('code')?.trim().split('#').pop(),[r,c]=(v||'').split('-');if(v&&!local&&(!r||!c))return msg('Davet kodunu kontrol et.');send({type:'profile',name:f.get('person'),birth:f.get('birth'),room:r,code:local?v:c})}
+function register(ev){ev.preventDefault();let f=new FormData(ev.target),v=f.get('code')?.trim().split('#').pop(),[r,c]=(v||'').split('-');if(f.has('code')&&!/^[a-f0-9]{32}-[a-f0-9]{32}$/.test(v||''))return msg('Davet kodunu kontrol et.');send({type:'profile',join:f.has('code'),name:f.get('person'),birth:f.get('birth'),room:r,code:local?v:c})}
 function meet(){popup('Ne zaman tanıştınız?','<form onsubmit="event.preventDefault();send({type:\'met\',day:this.elements.met.value})"><label>Tanışma tarihiniz<input type=date name=met required max="'+now()+'" value="'+esc(s.met)+'"></label><button class=primary>Kaydet</button></form>')}
 async function share(){if(["localhost","127.0.0.1"].includes(location.hostname))return prompt("Diğer cihazda ağ adresini açıp bu kodu gir",code());let url=base+'#'+code();try{if(navigator.share)return await navigator.share({title:'KaramDate',text:'Takvimimizi birlikte oluşturalım ❤️',url});await navigator.clipboard.writeText(url);msg('Bağlantı kopyalandı.')}catch(e){if(e.name!=='AbortError')prompt('Davet bağlantısı',url)}}
-function settings(){popup('Profil','<small>KaramDate · Alpha 0.4.7</small><p>'+displayName(i)+' · '+fmt(s.users[i].birth,{dateStyle:'long'})+'</p><div class=pad>'+(pair()?btn(s.plus?'Premium · Deneme':'Free · Premium’u dene','premium()','soft')+btn('Tanışma tarihini düzenle','meet()','soft'):'')+(local?(pair()?btn(displayName(1-i)+' olarak dene','swap()','primary'):'')+btn('Yeni çift oluştur','resetDemo()','soft')+btn('Örnek takvime dön','resetDemo(true)'):btn('Çıkış yap','logout()','soft'))+'</div>')}
-function swap(){i=1-i;persist();view(0);msg(displayName(i)+' profiline geçtin.');alertMail()}
-function resetDemo(sample=false){if(!confirm('Bu cihazdaki demo kayıtları değiştirilecek. Devam edilsin mi?'))return;i=0;s=sample?demo():{users:[],events:[]};persist();dlg.close();jump(now())}
 let reel=null
 function stopReel(){
  if(reel)clearInterval(reel.timer)
@@ -715,11 +898,11 @@ function render(){
  if(tab!==0||!pair()||!s.met)stopReel()
  clearInterval(autoPic);
  stopPet()
- $('header').innerHTML='<div class=brand><div class=logo></div><span>Karam<b>Date</b></span></div><div class=row>'+(local?btn(temporary?'Geçici demo':'Yerel demo',s.users.length?'settings()':'resetDemo(true)','demo'):'')+(s.users.length?btn(displayName(i).slice(0,1).toLocaleUpperCase('tr'),'settings()','avatar'):'')+'</div>'
+ $('header').innerHTML='<div class=brand><div class=logo></div><span>Karam<b>Date</b></span></div><div class=row>'+(local?btn(temporary?'Geçici demo':'Yerel demo',s.users.length?'settings()':'resetDemo(true)','demo'):'')+(s.users.length?btn(badge(i),'settings()','avatar'):'')+'</div>'
  $('nav').innerHTML=''
  let hero=(tag,h,t)=>'<section class=hero><div><div class=tag>'+tag+'</div><h1>'+h+'</h1><p>'+t+'</p></div></section>'
  if(!pair()||!s.met){
- if(!s.users.length)$('header').insertAdjacentHTML('beforeend',btn('Çıkış yap','logout()','soft'))
+ if(!s.users.length)$('header').insertAdjacentHTML('beforeend',btn('Hesap','accountPanel()','soft'))
  m.innerHTML='<div class=welcome>'+hero('KARAMDATE','İki kalp,<br>bir takvim.','Anılarınız ve planlarınız bir arada.')+'<section class="card stack">'+(!s.users.length?'<h2>Hoş geldin</h2>'+btn('Davet oluştur','profile(false)','primary')+(!local?btn(invite?'Daveti kabul et':'Davet kodum var','profile(true)','soft'):''):!pair()?'<h2>'+displayName(0)+', davetin hazır</h2><input readonly onclick="this.select()" value="'+esc(code())+'">'+(local?'<small>Bu kod yalnızca bu demoda çalışır.</small>'+btn('İkinci kişi olarak kabul et','profile(true)','primary'):btn('Bağlantıyı paylaş','share()','primary')+'<small>Diğer cihazdan katılım bekleniyor…</small>'):'<h2>'+displayName(0)+' &amp; '+displayName(1)+'</h2>'+btn('Tanışma tarihini seç','meet()','primary'))+'</section></div>'
  if(invite&&!s.users.length&&!dlg.open&&!document.documentElement?.hasAttribute('data-block'))profile(true);return}
  navBar()
@@ -744,7 +927,7 @@ function memoryView(mem,top){
  album=mem
  if(!mem.length){m.innerHTML=top+'<div class="card paper"><h2>İlk anınız</h2><p>Birlikte geçirdiğiniz bir günü ekleyin.</p></div>';return}
  let ix=mem.findIndex(x=>x.id===selectedMemory);if(ix<0)ix=mem.length-1
- $('header').innerHTML='<div class=brand><div class=logo></div><span>Anılar</span></div><div class=row>'+btn('＋ Anı ekle','edit()','leafAdd')+'<button class=avatar aria-label="Profil ve ayarlar" onclick="settings()">'+displayName(i).slice(0,1).toLocaleUpperCase('tr')+'</button></div>'
+ $('header').innerHTML='<div class=brand><div class=logo></div><span>Anılar</span></div><div class=row>'+btn('＋ Anı ekle','edit()','leafAdd')+'<button class=avatar aria-label="Profil ve ayarlar" onclick="settings()">'+badge(i)+'</button></div>'
  m.innerHTML='<section class=journal><div class="row cap"><small>'+fmt(s.met,{dateStyle:'long'})+' tarihinden beri</small><b>'+mem.length+' anı</b></div><div class=axis><span class=pinHeart aria-hidden=true><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22C9 19 1 14 1 8 1 1 9 0 12 5 15 0 23 1 23 8 23 14 15 19 12 22Z"/></svg></span><div class=rail role=group aria-label="Buluşma tarihleri">'+mem.map((x,k)=>btn('<span>'+fmt(x.day,{day:'numeric',month:'short'})+'</span><i></i><small>'+x.day.slice(0,4)+'</small>','moveMemory('+k+')')).join('')+'</div></div><div id=entry></div></section>'
  if(!m.querySelector)return
  bindDates();moveMemory(ix,true)
@@ -892,7 +1075,7 @@ async function addPics(el){
  let save=dlg.querySelector('.primary'),target=photos;save.disabled=true;el.disabled=true
  try{for(let f of el.files){if(target.length>=3){msg('En fazla 3 fotoğraf.');break}
  let img=new Image(),url=URL.createObjectURL(f);img.src=url;await img.decode();URL.revokeObjectURL(url)
- let c=document.createElement('canvas'),r=Math.min(1,850/Math.max(img.width,img.height));c.width=img.width*r;c.height=img.height*r;c.getContext('2d').drawImage(img,0,0,c.width,c.height);target.push(c.toDataURL('image/jpeg',.72));if(target===photos)pics()
+ let c=document.createElement('canvas'),r=Math.min(1,850/Math.max(img.width,img.height));c.width=img.width*r;c.height=img.height*r;c.getContext('2d').drawImage(img,0,0,c.width,c.height);let jpeg=c.toDataURL('image/jpeg',.72);if(jpeg.length>450000)jpeg=c.toDataURL('image/jpeg',.48);if(jpeg.length>450000)throw Error();target.push(jpeg);if(target===photos)pics()
  }}catch{msg('Fotoğraf açılamadı.')}finally{save.disabled=false;el.disabled=false;el.value=''}
 }
 const icons=[
@@ -1416,7 +1599,7 @@ function phoneScreen(){
  const phone=/iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent)||navigator.userAgentData?.mobile===true
  const sideways=screen.orientation?.type?screen.orientation.type.startsWith('landscape'):typeof window.orientation==='number'?Math.abs(window.orientation)===90:screen.width>screen.height
  const root=document.documentElement
- if(phone&&!sideways){let blocked=root.hasAttribute('data-block');root.removeAttribute('data-block');if(blocked&&invite&&!s.users.length&&!dlg.open)profile(true);return}
+ if(phone&&!sideways){let blocked=root.hasAttribute('data-block');root.removeAttribute('data-block');if(ready&&version>=0&&blocked&&invite&&!s.users.length&&!dlg.open)profile(true);return}
  root.setAttribute('data-block','1')
  if(document.activeElement?.matches('input,textarea'))document.activeElement.blur()
  $('#gateTitle').textContent=phone?'Telefonunu dik tut':'KaramDate telefonda'
@@ -1431,6 +1614,6 @@ if(typeof window!=='undefined'){
  }
 }
 
-load()
+load().catch(e=>{networkStatus('Giriş yüklenemedi · Sayfayı yenile');msg(e.message)})
 setInterval(()=>{refreshDate()},30000)
 </script></html>
