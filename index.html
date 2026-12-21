@@ -506,7 +506,7 @@ main .journal{height:100%;gap:1.2cqh}
 .pinHeart svg{width:17px;height:17px;filter:drop-shadow(0 2px 3px #c2234826)}
 @media(prefers-reduced-motion:reduce){.journal .axis .rail,.journal .axis .rail button{transition:none}}
 
-/* Alpha 0.5.12: bounded text and consistent album proportions */
+/* Alpha 0.5.13: bounded text and consistent album proportions */
 main .journal{height:calc(100% - 8px)}
 .journal .duet section{min-height:clamp(114px,22cqh,180px)}
 .dayInfo .row{min-width:0;gap:8px}
@@ -635,6 +635,18 @@ dialog.kdInstall{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
 dialog:has(#pushCheck){overflow-y:auto;touch-action:pan-y}#pushCheck{line-height:1.3;color:#8a3051}#demoBalance{font-size:22px;text-align:center;color:#b52350}.kdCoins small{text-align:center}.kdCoins button:disabled,.rewardAd:disabled{opacity:.6}dialog:has(.kdCoins){overflow-y:auto;touch-action:pan-y}
 dialog.kdWrap[open]{position:fixed;inset:0;margin:auto;display:block;box-sizing:border-box;padding:0;border:0;border-radius:0;width:min(100vw,540px);max-width:100vw;height:var(--vh,100dvh);max-height:100dvh;background:#160821;color:white;overflow:hidden;touch-action:none}
 dialog.kdWrap::backdrop{background:#100818}
+#kwFoot.finish{gap:12px}
+#kwFoot.finish button{flex:1;padding:0;font-size:clamp(13px,3.8vw,16px);font-weight:750;height:48px}
+#kwFoot.finish #kwMix{background:#ffffff1c;color:white;backdrop-filter:blur(18px)}
+#kwFoot.finish button:disabled{opacity:.55}
+#kwHead:has(button:nth-of-type(3)) b{font-size:clamp(11px,3.25vw,14px);line-height:1.2}
+dialog.kdWrap .kwPin{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;background:transparent;border:0}
+.kwPin svg{box-sizing:content-box;border-radius:50%;padding:7px;color:white;background:#230c28b8;box-shadow:0 2px 9px #18062050}
+.kwPin[aria-pressed=true] svg{background:#ffdfa2;color:#4f1532}
+dialog.kdWrap [hidden]{display:none!important}
+#kwHint,#kwCredit{position:absolute;bottom:calc(70px + env(safe-area-inset-bottom));left:3%;right:3%;font:600 12px/1.3 system-ui;text-align:center;color:#ffe4da}
+#kwCredit{font-size:12px;max-height:44px;overflow:auto;touch-action:pan-y;background:#221133e8;border-radius:8px}
+#kwCredit a{display:inline-block;padding:3px;color:white}
 dialog.kdWrap canvas{display:block;width:100%;height:100%;object-fit:contain;touch-action:manipulation}
 #kwBars,#kwHead,#kwFoot{position:absolute;left:5%;right:5%;display:flex;align-items:center;justify-content:space-between;gap:4px}
 #kwBars{top:calc(10px + env(safe-area-inset-top))}
@@ -797,13 +809,28 @@ function badge(n){
  const u=s.users[n]
  return u?.avatar?'<img src="'+u.avatar+'" alt="Profil fotoğrafı" class=portrait>':esc(Array.from(u?.name||'')[0]?.toLocaleUpperCase('tr'))
 }
+// Optional Maps JavaScript API + Places API (New). Use a website-restricted browser key.
+const KW_MAPS_KEY=''
+const kwPlaceKey=label=>label.trim().replace(/\s+/g,' ').toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('ı','i').replace(/[^a-z0-9]+/g,' ').trim()||label
+function kwAllowed(){try{return !!KW_MAPS_KEY&&localStorage.getItem('kwMaps'+account)==='yes'}catch{return false}}
+function kwOpt(on){try{localStorage.setItem('kwMaps'+account,on?'yes':'no')}catch{msg('Tercih kaydedilemedi')}}
+let kwMapsReady
+function kwPlaces(){
+ if(!kwMapsReady)kwMapsReady=new Promise((resolve,reject)=>{
+  window.kwMapsLoaded=()=>resolve(google.maps.importLibrary('places'))
+  const sc=document.createElement('script')
+  sc.src='https://maps.googleapis.com/maps/api/js?loading=async&language=tr&callback=kwMapsLoaded&key='+encodeURIComponent(KW_MAPS_KEY)
+  sc.onerror=reject;document.head.append(sc)
+ }).catch(e=>{kwMapsReady=null;throw e})
+ return kwMapsReady
+}
 function kdYear(data,end){
  const year=end.slice(0,4),inYear=x=>x.day?.slice(0,4)===year&&x.day<=end
  const events=(data.events||[]).filter(x=>x.status==='done'&&inYear(x)).sort((a,b)=>(a.day+(a.time||'')).localeCompare(b.day+(b.time||'')))
  const months=Array(12).fill(0),places=new Map(),photos=[]
  for(const e of events){
   months[+e.day.slice(5,7)-1]++
-  const label=(e.place||'').trim().replace(/\s+/g,' '),id=label.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('ı','i').replace(/[^a-z0-9]+/g,' ').trim()||label
+  const label=(e.place||'').trim().replace(/\s+/g,' '),id=kwPlaceKey(label)
   if(id){if(!places.has(id))places.set(id,{label,n:0});places.get(id).n++}
   for(const note of e.notes||[])for(const src of note?.photos||[])if(/^data:image\//.test(src)&&src!==placeholder)photos.push({src,e})
  }
@@ -879,13 +906,161 @@ function kwPlay(end,stats,photos,total){
  const W=420,H=Math.max(700,Math.min(950,Math.round(W*canvas.clientHeight/(canvas.clientWidth||420)))),Y=H/2
  canvas.width=W*2;canvas.height=H*2;c.scale(2,2)
  const pi=Math.PI,T=2*pi,clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>1-(1-clamp(x))**4
- const num=n=>n.toLocaleString('tr-TR'),duration=()=>({intro:4300,party:Math.max(6500,(gallery[birthdayIndex]?.length||0)*2550),dates:Math.max(6500,((Math.ceil(roll.length/3)-1)*1.22+.54+(H+60)/139)*1000),first:Math.max(6500,gallery[0]?.length*2550||0),last:Math.max(6500,gallery[N-1]?.length*2550||0),month:7600}[scenes[k]]||5500)
+ const num=n=>n.toLocaleString('tr-TR'),duration=()=>({intro:4300,party:Math.max(6500,(gallery[birthdayIndex]?.length||0)*2550),dates:Math.max(6500,((Math.ceil(roll.length/3)-1)*1.22+.54+(H+60)/139)*1000),first:Math.max(6500,gallery[0]?.length*2550||0),last:Math.max(6500,gallery[N-1]?.length*2550||0),month:7600,pet:7300,map:7600}[scenes[k]]||5500)
  let bg,a,b,d,elapsed,spoken
  const cache=new Map()
  function photo(src){if(src&&!cache.has(src)){const im=new Image();im.src=src;cache.set(src,im)}return cache.get(src)}
  const gallery=events.map(e=>photos.filter(p=>p.e===e)),roll=gallery.flatMap(q=>q.slice(0,1))
  const sample=(all,n)=>all.length<=n?all:Array.from({length:n},(_,j)=>all[Math.round(j*(all.length-1)/(n-1))])
- const picks=sample(roll.length>=3?roll:photos,3)
+ const picks=sample(roll.length>=3?roll:photos,3).slice()
+ for(const p of places.slice(0,3))p.local=photos.find(q=>kwPlaceKey(q.e.place||'')===kwPlaceKey(p.label))
+ const locked=new Set(),seen=new Set(picks)
+ let busy=false,cycle=0
+ const footer=dlg.querySelector('#kwFoot'),header=dlg.querySelector('#kwHead')
+ const mix=document.createElement('button');mix.id='kwMix';mix.textContent='⤨  Karıştır';mix.ariaLabel='Fotoğrafları karıştır'
+ const hint=document.createElement('div');hint.id='kwHint';hint.role='status';dlg.append(hint)
+ const positions=picks.length===1?[210]:picks.length===2?[112,298]:[79,210,341]
+ const pins=picks.map((_,j)=>{
+  const btn=document.createElement('button');btn.className='kwPin';dlg.append(btn)
+  btn.onclick=()=>{if(busy)return;locked.has(j)?locked.delete(j):locked.add(j);pinState()}
+  return btn
+ })
+ function pinState(){
+  pins.forEach((btn,j)=>{
+   const fixed=locked.has(j)
+   btn.setAttribute('aria-pressed',fixed);btn.ariaLabel=(j+1)+'. fotoğrafı '+(fixed?'serbest bırak':'sabitle')
+   btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v'+(fixed?'3':'0')+'M12 14v3"/></svg>'
+  })
+  hint.textContent=locked.size===pins.length?'Değiştirmek için bir kilidi aç':locked.size?locked.size+' fotoğraf sabit':'Korumak istediğin fotoğrafa dokun'
+  mix.disabled=busy||locked.size===pins.length||pins.length<2&&photos.length<2
+ }
+ function layout(){
+  const rect=canvas.getBoundingClientRect(),ratio=Math.min(rect.width/W,rect.height/H),scale=posterScale()*ratio
+  pins.forEach((btn,j)=>{
+   btn.style.left=rect.width/2+(positions[j]-210)*scale+'px'
+   btn.style.top=rect.height/2+(j===1&&pins.length===3?-152:-142)*scale+'px'
+  })
+ }
+ function posterScale(){return Math.min((H-221)/746.666,.946)}
+ const observer=new ResizeObserver(layout);observer.observe(canvas)
+ mix.onclick=()=>{
+  if(busy||mix.disabled)return
+  const old=picks.slice(),open=old.map((_,j)=>j).filter(j=>!locked.has(j)),exclude=new Set(old),days=new Set([...locked].map(j=>old[j].e.day))
+  const choices=[]
+  for(const j of open){
+   let pool=photos.filter(p=>!exclude.has(p)&&!seen.has(p))
+   if(!pool.length){seen.clear();old.forEach(p=>seen.add(p));pool=photos.filter(p=>!exclude.has(p))}
+   if(!pool.length)break
+   const distinct=pool.filter(p=>!days.has(p.e.day))
+   if(distinct.length)pool=distinct
+   const p=pool[Math.floor(Math.random()*pool.length)]
+   choices.push(p);exclude.add(p);seen.add(p);days.add(p.e.day)
+  }
+  if(!choices.length&&open.length<2){hint.textContent='Başka kare yok. Bir kilidi açabilirsin.';return}
+  const offset=Math.floor(Math.random()*open.length)
+  const ids=open.slice(offset).concat(open.slice(0,offset))
+  const selected=ids.map((j,i)=>choices[i]||old[ids[(i+1)%ids.length]])
+  if(selected.every((p,i)=>old[ids[i]]===p))return
+  busy=true;action.disabled=true;pinState()
+  const token=++cycle,start=performance.now()
+  function flip(ms){
+   if(cycle!==token||!dlg.open||!canvas.isConnected)return
+   const f=reduced?1:clamp((ms-start)/590)
+   if(f>=.5)ids.forEach((j,i)=>picks[j]=selected[i])
+   if(f===1){busy=false;action.disabled=false;pinState()}
+   posterImage=poster(busy?Math.max(.015,Math.abs(Math.cos(pi*f))):1);posterImage.bunny=!!rabbit.naturalWidth
+   paint();if(busy)requestAnimationFrame(flip)
+  }
+  flip(start)
+ }
+ const podium=places.slice(0,3)
+ const credits=document.createElement('div')
+ credits.id='kwCredit';credits.hidden=true;dlg.append(credits)
+ function sources(){
+  credits.replaceChildren()
+  const got=podium.filter(p=>p.google)
+  if(!got.length)return
+  credits.append('Google Maps  ·  ')
+  for(const p of got){
+   for(const author of p.authors){
+    const link=document.createElement('a')
+    if(/^https:\/\//.test(author.uri)){link.href=author.uri;link.target='_blank';link.rel='noopener noreferrer';link.onclick=()=>{paused=true;controls()}}
+    link.textContent=(podium.indexOf(p)+1)+' · '+author.displayName
+    credits.append(link)
+   }
+  }
+ }
+ if(kwAllowed()&&podium.length)kwPlaces().then(({Place})=>Promise.allSettled(podium.map(async p=>{
+  if(!canvas.isConnected||p.label.length>85||p.label.trim().split(/\s+/).length<2)return
+  const {places:results}=await Place.searchByText({textQuery:p.label,language:'tr',maxResultCount:4,fields:['displayName','formattedAddress','photos']})
+  const words=v=>kwPlaceKey(v||'').split(' ').filter(x=>x.length>1)
+  const tokens=words(p.label)
+  const matches=results.filter(r=>{
+   const title=words(r.displayName),all=title.concat(words(r.formattedAddress))
+   return tokens.some(w=>title.includes(w))&&tokens.every(w=>all.includes(w))
+  })
+  if(matches.length!==1||!canvas.isConnected)return
+  const entry=matches[0].photos?.[0]
+  if(!entry)return
+  const im=new Image();im.src=entry.getURI({maxWidth:600,maxHeight:600});await im.decode()
+  if(!canvas.isConnected||!dlg.open)return
+  p.google=im;p.authors=entry.authorAttributions||[];sources()
+  if(scenes[k]==='map')paint()
+ }))).catch(()=>{})
+ function winners(){
+  const factor=Math.min(1,(H-200)/522)
+  c.save();c.translate(210,Y-8);c.scale(factor,factor)
+  type('B İ Z İ M   R O T A M I Z',-238,14,'#ffdf97',.1,800,0)
+  type(places.length+' farklı yer',-198,36,'#fff',.23,800,0)
+  const single=podium.length===1
+  podium.forEach(({label,n,google,local},j)=>{
+   const f=ease((elapsed-.52-j*.57)/.75)
+   if(!f)return
+   const x=single?0:podium.length===2?(j? -90:89):[0,-103,103][j]
+   const y=single?10:podium.length===2?(j?68:-45):[-72,117,135][j]
+   const w=single?236:j?154:179,h=single?200:j?105:116,tone=['#ffda85','#e6ebff','#ffb88c'][j]
+   c.save();c.translate(x,y);c.globalAlpha=f;c.scale(.78+.22*f,.78+.22*f)
+   c.rotate((j===1?-.04:j===2?.04:0)*f)
+   c.shadowColor='#15042ac0';c.shadowBlur=28;c.shadowOffsetY=9
+   box(-w/2-5,-h/2-5,w+10,h+62,12,tone);c.shadowColor='transparent'
+   c.save();c.beginPath();c.roundRect(-w/2,-h/2,w,h,8);c.clip()
+   if(google||local)crop(google||local.pic,-w/2,-h/2,w,h)
+   else{
+    box(-w/2,-h/2,w,h,0,'#401e53')
+    bunnies(0,h*.42,h*.49);sparkle(0,-h*.32,7,tone)
+   }
+   const shine=c.createLinearGradient(-w+f*w*2,-40,-w+f*w*2+60,30)
+   shine.addColorStop(0,'#ffffff00');shine.addColorStop(.5,'#ffffff66');shine.addColorStop(1,'#ffffff00')
+   c.fillStyle=shine;c.fillRect(-w/2,-h/2,w,h);c.restore()
+   box(-w/2-10,-h/2-13,35,35,18,'#230e36');line(j+1,-w/2+7,-h/2+4,20,tone,900)
+   line(label,0,h/2+18,15,'#291333',800,w-4)
+   line(n+' buluşma',0,h/2+42,13,'#56254a',600,w-4)
+   sparkle(w/2,-h/2,8+3*Math.cos(elapsed*4+j),tone);c.restore()
+  })
+  c.restore();credits.hidden=!podium.some(p=>p.google)
+ }
+ let actor
+ function hop(level){
+  if(actor===undefined)actor=rabbitScene(true)||null
+  const u=clamp((elapsed-.14)/1.82)*3,i=Math.min(2,Math.floor(u)),v=u-i
+  const air=clamp((v-.08)/.8),lift=4*air*(1-air),turn=clamp((elapsed-2.01)/.76)
+  const x=[-110,22,130][i]+[132,108,80][i]*(.5-.5*Math.cos(pi*air))
+  const foot=Y+97,up=lift*[52,43,29][i],angle=-1.51*(1-turn*turn*(3-2*turn))
+  c.save();c.translate(x,foot);c.scale(1-lift*.32,.19)
+  const shadow=c.createRadialGradient(0,0,1,0,0,107);shadow.addColorStop(0,'#160826bb');shadow.addColorStop(1,'#16082600')
+  c.fillStyle=shadow;c.fillRect(-108,-108,216,216);c.restore()
+  const size=392
+  c.save();c.translate(x,foot-up)
+  if(actor){
+   const el=actor(elapsed,angle,lift,level)
+   c.drawImage(el,-size*.61,-size*.81,size*1.22,size)
+  }else if(rabbit.naturalWidth){
+   c.filter=['none','saturate(.07) brightness(1.32)','grayscale(1) brightness(.32)','grayscale(1) contrast(2.15)','sepia(.53) brightness(.66)','grayscale(1) brightness(.92)'][s.pet.coat||0]
+   c.scale(-1,1);c.drawImage(rabbit,-90,-258,180,258)
+  }
+  c.restore()
+  type('T A V Ş A N I N I Z   B U G Ü N',Y-222,15,b,2.78,750)
+ }
  const peakN=Math.max(...months),bestIds=months.flatMap((n,j)=>n===peakN?[j+1]:[])
  const highlights=sample(roll.filter(p=>bestIds.includes(+p.e.day.slice(5,7))),3)
  const monthName=n=>fmt(year+'-'+String(n).padStart(2,'0')+'-01',{month:'long'})
@@ -1007,7 +1182,7 @@ function kwPlay(end,stats,photos,total){
   const count=new Set(peakEvents.map(e=>e.day)).size,weekend=peakEvents.filter(e=>[0,6].includes(new Date(e.day).getUTCDay())).length
   line(count+' farklı gün   /   '+weekend+' hafta sonu buluşması',210,Y+228,14,'#fff',600)
  }
- function poster(){
+ function poster(flip=1){
   const out=document.createElement('canvas');out.width=1080;out.height=1920
   const old=c;c=out.getContext('2d');c.scale(1080/420,1080/420)
   const g=c.createLinearGradient(20,0,400,747)
@@ -1020,10 +1195,13 @@ function kwPlay(end,stats,photos,total){
   line(names,210,107,39,'#fff5dc',500,370,true)
   line(year+'   /   Bizim yılımız',210,161,17,'#ffdeb0')
   if(picks.length){
-   if(picks.length>1)instant(picks[0],picks.length===2?114:83,300,137,174,-.13)
-   if(picks.length>2)instant(picks[2],337,300,137,174,.13)
+   function card(p,x,y,...args){
+    c.save();c.translate(x,y);c.scale(locked.has(picks.indexOf(p))?1:flip,1);instant(p,0,0,...args);c.restore()
+   }
+   if(picks.length>1)card(picks[0],picks.length===2?112:79,300,126,174,-.13)
+   if(picks.length>2)card(picks[2],341,300,126,174,.13)
    const main=picks[picks.length===1?0:1]
-   instant(main,picks.length===2?291:210,296,picks.length===1?235:152,186,picks.length===2?.09:-.035,fmt(main.e.day))
+   card(main,picks.length===2?298:210,296,picks.length===1?235:142,186,picks.length===2?.09:-.035,fmt(main.e.day))
   }else bunnies(210,405,148)
   sparkle(47,194,19,'#ffecad');sparkle(354,402,18,'#ffecad')
   box(20,438,380,218,26,'#ffefda')
@@ -1112,13 +1290,7 @@ function kwPlay(end,stats,photos,total){
   }else if(mode==='month'){
    monthPage(z)
   }else if(mode==='map'){
-   label('B İ Z İ M   R O T A M I Z');type(places.length+' farklı yer',mid-137,42,'#fff',.12)
-   places.slice(0,3).forEach(({label,n},j)=>{
-    let y=mid-34+87*j,f=ease((elapsed-.2-j*.2)/.75)
-    c.fillStyle=j?'#1a0e33ee':b;c.beginPath();c.roundRect(23,y-35,374*f,72,20);c.fill()
-    type(label,y,22,j?'#fff':bg,.54+j*.21,750,177,268)
-    type(n+'×',y,23,j?b:bg,.59+j*.21,800,350,58)
-   })
+   winners()
   }else if(mode==='album'){
    label('F O T O Ğ R A F   A L B Ü M Ü')
    const set=sample(photos,Math.min(6,photos.length))
@@ -1129,10 +1301,9 @@ function kwPlay(end,stats,photos,total){
    type(total+' kare',mid+183,39,b,.9,500,210,360,true)
   }else if(mode==='pet'){
    const xp=s.pet.xp||0,level=Math.min(4,Math.floor(xp/50))
-   label('T A V Ş A N I N I Z   B U G Ü N')
-   if(rabbit.naturalWidth){c.save();c.filter=['none','saturate(.07) brightness(1.32)','grayscale(1) brightness(.32)','grayscale(1) contrast(2.15)','sepia(.53) brightness(.66)','grayscale(1) brightness(.92)'][s.pet.coat||0];c.drawImage(rabbit,114,mid-164+5*Math.sin(z*3),192,275);c.restore()}
-   type(['Yavru','Minik','Genç','Yetişkin','Kocaman'][level],mid+142,44,b,.42)
-   sub('Seviye '+(level+1)+'   ·   '+xp+' XP')
+   hop(level)
+   type(['Yavru','Minik','Genç','Yetişkin','Kocaman'][level],mid+142,44,b,3.02)
+   type('Seviye '+(level+1)+'   ·   '+xp+' XP',mid+192,22,'#fff',3.25,550)
   }else if(mode==='mail'){
    label('İ K İ N İ Z İ N   A R A S I N D A');big(letters)
    type('not',mid+73,59,b,.43,500,210,330,true)
@@ -1141,7 +1312,7 @@ function kwPlay(end,stats,photos,total){
    if(!posterImage||(!posterImage.bunny&&rabbit.naturalWidth)){
     const temp=elapsed;elapsed=5;posterImage=poster();posterImage.bunny=!!rabbit.naturalWidth;elapsed=temp
    }
-   const scale=Math.min((H-158)/746.666,.97),w=420*scale,h=746.666*scale
+   const scale=posterScale(),w=420*scale,h=746.666*scale
    c.save();c.translate(210,Y);const f=.92+.08*ease(elapsed/.7);c.scale(f,f)
    c.beginPath();c.roundRect(-w/2,-h/2,w,h,19);c.clip();c.drawImage(posterImage,-w/2,-h/2,w,h);c.restore()
    spoken.push(names,year,N+' buluşma',places.length+' farklı yer')
@@ -1151,12 +1322,20 @@ function kwPlay(end,stats,photos,total){
  }
  rabbit.onload=()=>{if(canvas.isConnected&&dlg.open)paint()};function controls(){
   const final=k===scenes.length-1
+  if(final){
+   header.insertBefore(back,pause);footer.replaceChildren(mix,action);layout();pinState()
+  }else footer.replaceChildren(back,action,next)
+  footer.classList.toggle('finish',final)
+  pins.forEach(btn=>btn.hidden=!final);hint.hidden=!final||!pins.length
+  if(!final)credits.hidden=scenes[k]!=='map'||!podium.some(p=>p.google)
+  else credits.hidden=true
   pause.textContent=final?'↻':paused?'▶':'Ⅱ';pause.ariaLabel=final?'Baştan oynat':paused?'Oynat':'Duraklat'
   action.textContent=final?'Özetini paylaş ↗':'Sonraki  →';next.style.visibility=final?'hidden':'visible'
   bars.forEach((v,j)=>v.style.transform='scaleX('+(j<k||final?1:j===k?t/duration():0)+')')
  }
  function go(j){
-  rainPage=0;k=Math.min(scenes.length-1,Math.max(0,j));t=paused?(scenes[k]==='dates'?3400:1900):0;prev=0;canvas.removeAttribute('aria-label');paint();controls()
+  if(busy){busy=false;cycle++;posterImage=null;action.disabled=false}
+  rainPage=0;k=Math.min(scenes.length-1,Math.max(0,j));t=paused?(scenes[k]==='dates'?3400:4300):0;prev=0;canvas.removeAttribute('aria-label');paint();controls()
  }
  function tick(time){
   if(!dlg.open||!canvas.isConnected)return cleanup()
@@ -1167,7 +1346,7 @@ function kwPlay(end,stats,photos,total){
   }
   frame=requestAnimationFrame(tick)
  }
- function toggle(){paused=!paused;if(paused&&scenes[k]==='dates')rainPage=Math.max(0,Math.floor((t-2000)/2440));if(paused&&t<1400){t=1400;paint()}prev=0;controls()}
+ function toggle(){paused=!paused;if(paused&&scenes[k]==='dates')rainPage=Math.max(0,Math.floor((t-2000)/2440));if(paused&&t<4300&&['pet','map','final'].includes(scenes[k])){t=4300;paint()}else if(paused&&t<1400){t=1400;paint()}prev=0;controls()}
  pause.onclick=()=>{if(k===scenes.length-1){paused=false;go(0)}else toggle()}
  close.onclick=()=>dlg.close();function step(dir){
   if(paused){
@@ -1177,7 +1356,17 @@ function kwPlay(end,stats,photos,total){
   go(k+dir)
  }
  back.onclick=()=>step(-1);next.onclick=()=>step(1)
- canvas.onclick=e=>{if(e.clientX-canvas.getBoundingClientRect().left<canvas.clientWidth*.33)back.click();else if(k<scenes.length-1)next.click()}
+ canvas.onclick=e=>{
+  if(scenes[k]==='final'){
+   const rect=canvas.getBoundingClientRect(),scale=posterScale()*Math.min(rect.width/W,rect.height/H)
+   const x=(e.clientX-rect.left-rect.width/2)/scale+210,y=(e.clientY-rect.top-rect.height/2)/scale+373
+   if(y>183&&y<407&&pins.length){
+    const j=positions.findIndex(v=>Math.abs(x-v)<=(pins.length===1?119:72))
+    if(j>=0)pins[j].click()
+   }
+   return
+  }
+  if(e.clientX-canvas.getBoundingClientRect().left<canvas.clientWidth*.33)back.click();else if(k<scenes.length-1)next.click()}
  action.onclick=()=>{
   if(k<scenes.length-1)return next.click()
   t=Math.max(t,2100);paint()
@@ -1189,19 +1378,20 @@ function kwPlay(end,stats,photos,total){
   })
  }
  function keys(e){if(e.key==='ArrowRight')next.click();if(e.key==='ArrowLeft')back.click()}
- function cleanup(){cancelAnimationFrame(frame);cache.clear();posterImage=null;photos.forEach(p=>{p.pic.width=0;p.pic.height=0});dlg.removeEventListener('keydown',keys);dlg.removeEventListener('close',cleanup);if(dlg.contains(canvas)){dlg.classList.remove('kdWrap');canvas.remove()}}
+ function cleanup(){observer.disconnect();cycle++;cancelAnimationFrame(frame);cache.clear();posterImage=null;photos.forEach(p=>{p.pic.width=0;p.pic.height=0});dlg.removeEventListener('keydown',keys);dlg.removeEventListener('close',cleanup);if(dlg.contains(canvas)){dlg.classList.remove('kdWrap');canvas.remove()}}
  dlg.addEventListener('keydown',keys);dlg.addEventListener('close',cleanup);go(0);frame=requestAnimationFrame(tick)
 }
 function kwSettings(){
  const y=+now().slice(0,4),last=y-(now().endsWith('-12-31')?0:1)
  let archives=Array.from(new Set(s.events.filter(x=>x.status==='done').map(x=>Number(x.day.slice(0,4))).filter(n=>n>0&&n<=last))).sort((a,b)=>b-a)
  popup('Ayarlar','<div class="pad kwSettings">'+btn('Wrapped Test','kdWrapped()','kwEntry')+
+ (KW_MAPS_KEY?'<label><input type="checkbox" onchange="kwOpt(this.checked)" '+(kwAllowed()?'checked':'')+'> Mekân fotoğraflarını Google Maps’ten getir</label><small>Wrapped açıldığında ilk üç mekânın adı Google’a gönderilir.</small>':'')+
  archives.map(n=>btn('Wrapped '+n,"kdWrapped('"+n+"-12-31')",'soft')).join('')+
  btn('Hesap ve güvenlik','accountPanel()','soft')+btn('‹ Profil','settings()','soft')+'</div>')
 }
 function settings(){
  const u=s.users[i]
- popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.5.12</small></div></div><div class=pad>'+
+ popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.5.13</small></div></div><div class=pad>'+
  btn('Profili düzenle','editIdentity()','primary')+
  (pair()?btn(s.plus?'Premium · Deneme':'Free · Premium’u dene','premium()','soft')+btn('Tanışma tarihini düzenle','meet()','soft'):btn('Davet bağlantısını yenile','rotateCode()','soft'))+
  (iosBrowser()?btn('Ana ekrana ekle','homeGuide()','soft'):'')+btn('Bildirimler','pushPanel()','soft')+btn('Satın almalar','billing()','soft')+btn('Ayarlar','kwSettings()','soft')+btn('Çıkış yap','logout()')+'</div>')
@@ -1329,7 +1519,7 @@ function loginScreen(){
  $('header').innerHTML='<div class=brand><div class=logo></div>Karam<b>Date</b></div>'
  $('nav').innerHTML=''
  if(inviteStart())return
- m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.5.12</div><h1>'+(invite?'Davetin hazır ♥':'İki kalp,<br>bir takvim.')+'</h1></section><form class="card stack" onsubmit="authenticate(event)">'+transferButton()+'<label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button>'+(invite?btn('Davetten vazgeç','forgetLink()'):installed()?btn('Daveti yapıştır','pasteInvite()','soft'):'')+'<small id=authInfo role=status>'+(invite?'Eşleşmek için giriş yap veya hesap oluştur.':'')+'</small></form></div>'
+ m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.5.13</div><h1>'+(invite?'Davetin hazır ♥':'İki kalp,<br>bir takvim.')+'</h1></section><form class="card stack" onsubmit="authenticate(event)">'+transferButton()+'<label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button>'+(invite?btn('Davetten vazgeç','forgetLink()'):installed()?btn('Daveti yapıştır','pasteInvite()','soft'):'')+'<small id=authInfo role=status>'+(invite?'Eşleşmek için giriş yap veya hesap oluştur.':'')+'</small></form></div>'
 }
 async function authenticate(ev){
  ev.preventDefault()
@@ -2530,11 +2720,11 @@ function chooseCoat(coat){
  send({type:'coat',coat})
 }
 
-function rabbitScene(){
- const shell=$('#world')
+function rabbitScene(story=false){
+ const shell=story?document.createElement('div'):$('#world')
  if(typeof window==='undefined'||!shell||!shell.appendChild)return
  const el=cachedGL?.el||document.createElement('canvas')
- shell.appendChild(el)
+ if(!story)shell.appendChild(el)
  let g
  try{
  if(!cachedGL){
@@ -2601,6 +2791,12 @@ mat2 tilt=rot(pitch),look=rot(head*((.072+.064*young)*sin(t*.88)+.154*listen+.03
 q.yz=tilt*(q.yz-vec2(1.4,.43))+vec2(1.4,.43);n.yz=tilt*n.yz;
 q.xz=look*(q.xz-vec2(0.,.43))+vec2(0.,.43);n.xz=look*n.xz;
 q.y+=breath*smoothstep(.16,1.35,p.y);q.z+=breath*smoothstep(.23,.84,p.y)*(1.-head);
+if(action.w>0.){
+ float leap=action.w;
+ float paw=1.-smoothstep(.16,.86,p.y);
+ q.z+=leap*(.16*head-.18*ear+paw*(.42*smoothstep(.0,.6,p.z)-.19));
+ q.y+=leap*(.18*paw-.13*body-.065*head);
+}
 mat2 yaw=rot(pose.y);q.xz=yaw*q.xz;n.xz=yaw*n.xz;
 float floorY=.81,scale=view.y;
 vec2 screen=vec2(q.x,(q.y-.165*q.z))*scale;
@@ -2696,6 +2892,22 @@ void main(){gl_FragColor=shade;}
  function bind(j){
  g.bindBuffer(g.ARRAY_BUFFER,buffers[j]);attrs.forEach((loc,k)=>{g.enableVertexAttribArray(loc);g.vertexAttribPointer(loc,k===2?2:3,g.FLOAT,false,32,12*k)})
  }
+ if(story){
+ const pet=s.pet
+ return (time,angle,lift,level)=>{
+ if(g.isContextLost())return el
+ if(!el.width||el.width===300){el.width=854;el.height=700}
+ g.viewport(0,0,el.width,el.height)
+ g.clear(g.DEPTH_BUFFER_BIT|g.COLOR_BUFFER_BIT)
+ g.uniform4f(uniforms[0],time,angle,0,[0,.27,.54,.8,1][level])
+ g.uniform4f(uniforms[1],0,0,0,pet.coat||0)
+ g.uniform4f(uniforms[2],0,0,.09*Math.sin(angle),lift)
+ g.uniform2f(uniforms[3],el.width/el.height,.449)
+ g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,buffers[1]);bind(0);g.drawElements(g.TRIANGLES,count,g.UNSIGNED_SHORT,0)
+ bind(2);g.drawArrays(g.LINES,0,lines)
+ return el
+ }
+ }
  const limit=Math.min(2,window.devicePixelRatio||1)
  const width=Math.round((shell.clientWidth||350)*limit),height=Math.round(width/1.22)
  if(el.width!==width){el.width=width;el.height=height}
@@ -2733,7 +2945,7 @@ void main(){gl_FragColor=shade;}
  if(rate>34)g.drawArrays(g.LINES,216000,lines-216000)
  }
  stopPet=()=>cancelAnimationFrame(raf);frame(performance.now())
- }catch(error){shell.classList.add('still');el.remove();alternate(shell)}
+ }catch(error){if(story)return null;shell.classList.add('still');el.remove();alternate(shell)}
 }
 function rabbit(){
  petState(s)
