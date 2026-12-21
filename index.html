@@ -385,7 +385,7 @@ main .journal{height:100%;gap:1.2cqh}
 .pinHeart svg{width:17px;height:17px;filter:drop-shadow(0 2px 3px #c2234826)}
 @media(prefers-reduced-motion:reduce){.journal .axis .rail,.journal .axis .rail button{transition:none}}
 
-/* Alpha 0.4.11: bounded text and consistent album proportions */
+/* Alpha 0.5.0: bounded text and consistent album proportions */
 main .journal{height:calc(100% - 8px)}
 .journal .duet section{min-height:clamp(114px,22cqh,180px)}
 .dayInfo .row{min-width:0;gap:8px}
@@ -462,6 +462,18 @@ dialog .offer{gap:clamp(6px,1.35dvh,12px);margin-top:8px}
 .offer button{min-height:32px;padding:7px}.offer :is(td,th){padding:4px 1px}
 .shop .fitting .rewardAd{font-size:10px;padding-right:6px;left:5px;top:5px}
 }
+#panel{position:relative}
+#extraBox:not([hidden]){display:grid;position:absolute;inset:0 0 auto;z-index:10;gap:7px;background:#fff9f9;border:1px solid #f4d5de;border-radius:20px;padding:12px;box-shadow:0 12px 30px #4e0a2522}
+#extraBox :is(select,input,audio){width:100%;min-width:0;font:16px system-ui}
+#extraBox select{border:1px solid #e6d7da;border-radius:12px;background:white;padding:8px;color:#522235}
+#extraBox [hidden]{display:none!important}
+.studio .modes button{padding-inline:7px}
+.envelope .loveSticker{display:block;align-self:center;font-size:clamp(23px,5dvh,42px);animation:bounceKD 1.7s ease-in-out infinite}
+.envelope:has(audio,.loveSticker) .excerpt{-webkit-line-clamp:2}
+.envelope audio{flex:none;height:36px}
+@keyframes bounceKD{0%,100%{transform:rotate(-7deg) scale(.93)}50%{transform:translateY(-3px) rotate(7deg) scale(1.09)}}
+@media(prefers-reduced-motion:reduce){.envelope .loveSticker{animation:none}}
+@media(max-height:650px){dialog .pad button{padding-block:5px;min-height:32px}.mailHead button{padding-inline:6px!important;font-size:12px}}
 </style><button hidden id=connection onclick="refreshDate()"></button><header></header><main><section class=card>KaramDate · Bu önizleme açılmıyorsa mobil bağlantıyı kullan.</section></main><nav></nav><dialog></dialog><div hidden id=toast></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
@@ -603,10 +615,10 @@ function badge(n){
 }
 function settings(){
  const u=s.users[i]
- popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.4.11</small></div></div><div class=pad>'+
+ popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.5.0</small></div></div><div class=pad>'+
  btn('Profili düzenle','editIdentity()','primary')+
  (pair()?btn(s.plus?'Premium · Deneme':'Free · Premium’u dene','premium()','soft')+btn('Tanışma tarihini düzenle','meet()','soft'):btn('Davet kodunu yenile','rotateCode()','soft'))+
- btn('Hesap ve güvenlik','accountPanel()','soft')+btn('Çıkış yap','logout()')+'</div>')
+ btn('Bildirimler','pushPanel()','soft')+btn('Satın almalar','billing()','soft')+btn('Hesap ve güvenlik','accountPanel()','soft')+btn('Çıkış yap','logout()')+'</div>')
 }
 function rotateCode(){if(confirm('Eski davet bağlantısı geçersiz olacak. Yenilensin mi?'))send({type:'rotate'})}
 function accountPanel(){
@@ -729,7 +741,7 @@ const base=location.origin+location.pathname,files=new Map()
 function loginScreen(){
  $('header').innerHTML='<div class=brand><div class=logo></div>Karam<b>Date</b></div>'
  $('nav').innerHTML=''
- m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.4.11</div><h1>İki kalp,<br>bir takvim.</h1></section><form class="card stack" onsubmit="authenticate(event)"><label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button><small id=authInfo role=status></small></form></div>'
+ m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.5.0</div><h1>İki kalp,<br>bir takvim.</h1></section><form class="card stack" onsubmit="authenticate(event)"><label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button><small id=authInfo role=status></small></form></div>'
 }
 async function authenticate(ev){
  ev.preventDefault()
@@ -744,6 +756,8 @@ async function authenticate(ev){
  }catch(e){info.textContent=e.message}
 }
 async function logout(){
+ try{const reg=await navigator.serviceWorker?.getRegistration('./');const sub=await reg?.pushManager?.getSubscription();if(sub)await sub.unsubscribe()}catch{}
+ 
  ready=false;sessionStorage.removeItem('kdInvite');files.clear()
  try{await cloud.auth.signOut({scope:'local'})}finally{localStorage.removeItem('karamdate47');history.replaceState({},'',base);location.reload()}
 }
@@ -765,6 +779,7 @@ async function load(){
  await send({type:'read'})
 }
 
+navigator.serviceWorker?.addEventListener('message',refreshDate)
 document.addEventListener('visibilitychange',refreshDate)
 dlg.addEventListener('close',()=>setTimeout(refreshDate,250))
 async function api(a,rev=version){
@@ -780,7 +795,7 @@ async function api(a,rev=version){
  const data=result,error=false
  if(error||!data)throw Error('Sunucuya bağlanılamadı. Kurulumu ve oturumu kontrol et.')
  if(data.error)throw Error(data.error)
- if(data.api!==48)throw Error('Supabase karamdate fonksiyonunu 0.4.9 sürümüne güncelle.')
+ if(data.api!==48||(!data.features&&a.type==='read'))throw Error('Supabase karamdate fonksiyonunu 0.5.0 sürümüne güncelle.')
  return data
 }
 async function hydrate(z){
@@ -836,7 +851,7 @@ async function perform(a){
  if(a.type!=='read'){dlg.close();if(a.type==='save'){day=a.day;month=day.slice(0,7);tab=0}if(a.type==='profile'&&!local){invite='';history.replaceState({},'',base)}}
  if(a.type==='feed')mealtime=performance.now()
  render()
- if(a.type==='letter'){msgPage=0;archive=false;mail();msg('Notun gönderildi ♥')}
+ if(a.type==='letter'){msgPage=0;archive=false;mail();msg(a.when?'Notun planlandı.':'Notun gönderildi ♥')}
  if(a.type==='read'&&(s.letters?.length||0)>before){alertMail();if(tab===4&&s.letters.some(l=>l.by!==i&&!l.read))setTimeout(()=>send({type:'seen',count:s.letters.length}),250)}
  if(a.type==='wear'){boutique(a.item);msg('Dolabın güncellendi.')}
  if(a.type==='feed')msg(s.pet.used[i]===1&&s.pet.used[1-i]>0?'Havuç +5 XP · Birlikte besleme +10 XP':'Havuç verildi · +5 XP')
@@ -1192,9 +1207,9 @@ function mail(){
  let rows=arr.filter(l=>archive?l.day<now():l.day===now()).reverse()
  msgPage=Math.min(msgPage,Math.max(0,rows.length-1))
  let l=rows[msgPage],k=arr.indexOf(l)
- m.innerHTML='<div class=mailBox><div class="row mailHead"><h1>'+(archive?'Arşiv':'Notlar')+'</h1>'+btn(archive?'Bugün':'Arşiv','archive=!archive;mailTo(0)','soft')+'</div>'+
+ m.innerHTML='<div class=mailBox><div class="row mailHead"><h1>'+(archive?'Arşiv':'Notlar')+'</h1>'+btn('Planlı','planned()','pink')+btn(archive?'Bugün':'Arşiv','archive=!archive;mailTo(0)','soft')+'</div>'+
  (!archive?'<div class="card paper"><h2>'+displayName(1-i)+' için bir not bırak</h2><p class=mut>'+(s.plus?'Premium · Sınırsız':Math.max(0,10-count)+' gönderim kaldı')+' · 00.00’da yenilenir</p>'+btn('＋ Yaz veya çiz','compose()','primary')+'</div>':'')+
- (!l?'<section class=card>'+(archive?'Önceki günlere ait notlar burada saklanır.':'Bugünün ilk notunu sen gönder.')+'</section>':'<section class="card envelope"><div class=row><b>'+displayName(l.by)+'</b><small>'+fmt(l.day)+' · '+l.time+'</small></div>'+(l.pic?'<img class=drawing onclick="letterPic('+k+')" src="'+l.pic+'">':'')+'<div class=excerpt>'+esc(l.body)+'</div><div class=row><small>'+(l.by===i?(l.read?'Okundu':'Gönderildi'):'Sana gelen')+'</small>'+(l.body?btn('Tamamını oku','readAll(displayName('+l.by+'),s.letters['+k+'].body)','soft'):'')+'</div></section>')+pager(msgPage,rows.length,'mailTo')+'</div>'
+ (!l?'<section class=card>'+(archive?'Önceki günlere ait notlar burada saklanır.':'Bugünün ilk notunu sen gönder.')+'</section>':'<section class="card envelope"><div class=row><b>'+displayName(l.by)+'</b><small>'+fmt(l.day)+' · '+l.time+'</small></div>'+(stickers.includes(l.sticker)?'<span class=loveSticker>'+l.sticker+'</span>':'')+(l.voice?btn('▶ Sesli not',"playVoice(this,'"+l.voice+"')",'soft'):'')+(l.pic?'<img class=drawing onclick="letterPic('+k+')" src="'+l.pic+'">':'')+'<div class=excerpt>'+esc(l.body)+'</div><div class=row><small>'+(l.by===i?(l.read?'Okundu':'Gönderildi'):'Sana gelen')+'</small>'+(l.body?btn('Tamamını oku','readAll(displayName('+l.by+'),s.letters['+k+'].body)','soft'):'')+'</div></section>')+pager(msgPage,rows.length,'mailTo')+'</div>'
 }
 function fitScreen(){
  const root=document.documentElement,v=window.visualViewport
@@ -1218,23 +1233,129 @@ function fitScreen(){
  measure()
 }
 const symbol=(d)=>'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>'
+const stickers=['💗','🐰','🌹','💋','✨','🧸']
+async function playVoice(el,id){
+ el.disabled=true
+ try{
+ const {src}=await api({type:'media',id})
+ if(!/^data:audio\/(ogg|webm|mp4);base64,/.test(src))throw Error('Ses alınamadı.')
+ const player=new Audio(src);player.controls=true;player.style.width='100%';el.replaceWith(player);player.play().catch(()=>{})
+ }catch(e){msg(e.message);el.disabled=false}
+}
+function advanced(post){
+ let voice=null,rec,stream,timer,sticker='',recording=false,alive=true,fx=''
+ const tray=$('#extraBox'),mic=$('#micRecord'),audio=$('#recorded')
+ $('#moreTools').onclick=()=>tray.hidden=!tray.hidden
+ $('#fxBrush').onchange=e=>{fx=e.target.value}
+ $('#stickerPick').onchange=e=>{sticker=e.target.value}
+ function release(){clearTimeout(timer);stream?.getTracks().forEach(x=>x.stop())}
+ function halt(){if(rec?.state==='recording')rec.stop();release()}
+ dlg.addEventListener('close',()=>{alive=false;halt()},{once:true})
+ $('#eraseVoice').onclick=()=>{voice=null;audio.hidden=true;audio.removeAttribute('src');$('#eraseVoice').hidden=true}
+ mic.onclick=async()=>{
+ if(recording){halt();return}
+ mic.disabled=true;post.disabled=true
+ try{
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Bu tarayıcı kayıt desteklemiyor.')
+ stream=await navigator.mediaDevices.getUserMedia({audio:true})
+ if(!alive||!mic.isConnected){release();return}
+ const mime=['audio/mp4','audio/webm','audio/ogg'].find(x=>MediaRecorder.isTypeSupported(x))
+ if(!mime)throw Error('Ses biçimi desteklenmiyor.')
+ rec=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:48000})
+ const chunks=[]
+ rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
+ rec.onstop=()=>{
+ release();recording=false;mic.textContent='Ses kaydet';mic.disabled=true
+ if(!alive)return
+ const blob=new Blob(chunks,{type:mime})
+ if(!blob.size||blob.size>670000){msg('Daha kısa bir kayıt dene.');mic.disabled=post.disabled=false;return}
+ const reader=new FileReader()
+ reader.onload=()=>{if(!alive)return;voice=reader.result;audio.src=voice;audio.hidden=false;$('#eraseVoice').hidden=false}
+ reader.onloadend=()=>{mic.disabled=post.disabled=false}
+ reader.readAsDataURL(blob)
+ }
+ rec.start();recording=true;mic.textContent='■ Durdur';mic.disabled=false;timer=setTimeout(halt,30000)
+ }catch(e){release();mic.disabled=post.disabled=false;msg('Kayıt başlatılamadı. Mikrofon iznini kontrol et.')}
+ }
+ return {brush:()=>fx,submit:(body,pic)=>{
+ if(recording||post.disabled)return
+ const when=$('#sendAt').value
+ send({type:'letter',body,pic,voice,sticker,when:when?Date.parse(when+':00+03:00'):null})
+ }}
+}
+async function planned(){
+ try{
+ const {list}=await api({type:'pending'})
+ popup('Planlı notlar','<div id=plannedList></div>')
+ function page(n){
+ $('#plannedList').innerHTML=list.slice(n*3,n*3+3).map(x=>'<div class=row>'+new Date(x.due).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})+btn('İptal et',"cancelPlanned('"+x.id+"')",'pink')+'</div>').join('')+(list.length?pager(n,Math.ceil(list.length/3),'plannedPage'):'<p>Bekleyen not yok.</p>')
+ }
+ window.plannedPage=page;page(0)
+ }catch(e){msg(e.message)}
+}
+async function cancelPlanned(id){try{await api({type:'cancelLater',id});planned()}catch(e){msg(e.message)}}
+const prefNames={notes:'Notlar ve çizimler',plans:'Planlar ve hatırlatmalar',memory:'Günün anısı',pet:'Tavşan bakımı',special:'Doğum günü ve yıl dönümü'}
+function pushPanel(){
+ const prefs=JSON.parse(localStorage.getItem('prefs'+account)||'null')||Object.keys(prefNames)
+ popup('Bildirimler','<div class=pad>'+Object.entries(prefNames).map(([k,t])=>'<label class=row>'+t+'<input style="width:22px;min-height:22px" class=pushChoice type=checkbox value="'+k+'" '+(prefs.includes(k)?'checked':'')+'></label>').join('')+'<small>iPhone’da ana ekrana eklediğin KaramDate’i aç.</small>'+btn('Bu cihazda etkinleştir / güncelle','setPush(false)','primary')+btn('Bu cihazda kapat','setPush(true)','soft')+'</div>')
+}
+async function setPush(off){
+ try{
+ if(!('serviceWorker' in navigator)||!window.PushManager||!window.Notification)throw Error('Ana ekran uygulamasından tekrar dene.')
+ const prefs=Array.from(dlg.querySelectorAll('.pushChoice:checked'),x=>x.value)
+ if(!off&&!prefs.length)throw Error('Bir bildirim türü seç.')
+ if(!off&&await Notification.requestPermission()!=='granted')throw Error('Bildirim izni gerekli.')
+ await navigator.serviceWorker.register('./sw.js')
+ const reg=await navigator.serviceWorker.ready
+ let sub=await reg.pushManager.getSubscription()
+ if(!sub&&!off){
+ const {key}=await api({type:'pushKey'})
+ sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
+ }
+ if(sub)await api({type:'push',sub:sub.toJSON(),prefs,off})
+ if(off&&sub)await sub.unsubscribe()
+ localStorage.setItem('prefs'+account,JSON.stringify(off?[]:prefs))
+ dlg.close();msg(off?'Bildirimler kapalı.':'Tercihler kaydedildi.')
+ }catch(e){msg(e.message)}
+}
+async function order(sku){
+ try{
+ if(sku==='restore'){await api({type:'restore'});dlg.close();refreshDate();msg('Üyelik geri yüklendi.');return}
+ const {url}=await api({type:'checkout',sku})
+ if(!url?.startsWith('https://'))throw Error('Sağlayıcı bağlı değil.')
+ location.assign(url)
+ }catch(e){msg(e.message)}
+}
+function packages(){
+ popup('Ortak cüzdan','<div class=pad><b>'+s.pet.coins+' coin</button><small>Reklam başına 5 coin · Kişi başına günde 5 reklam</small>'+btn('▶ Reklam izle',"order('ad')",'primary')+[50,150,400].map(n=>btn(n+' coin',"order('coin"+n+"')",'soft')).join('')+btn('Mağazaya dön','boutique()','pink')+'</div>')
+}
+function billing(){
+ popup('Satın almalar','<div class=pad>'+btn('Üyeliği yönet veya iptal et',"order('manage')",'soft')+btn('Premium’u geri yükle',"order('restore')",'soft')+btn('Coin paketleri','packages()','primary')+'</div>')
+}
+
 function compose(){
  fullPanel('Yeni not','studio')
  const icons=['M4 20l4-1L21 6l-3-3L5 16zM14 7l3 3','M8 16L19 3l2 2-10 13M10 16c-4-2-5 3-7 5 5 0 9 0 7-5','M3 21h18M4 16L16 4l4 4-12 12z','M3 14L14 3l7 7-10 10H9zM8 9l7 7M11 20h10','M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M16 9h.1','M8 4L3 9l5 5M4 9h10q7 0 6 9','M16 4l5 5-5 5M20 9H10q-7 0-6 9']
  const colors=['#382939','#cc315a','#fa8164','#f0b552','#42856f','#4179c9','#865bc0','#b66a95']
- $('#panel').innerHTML=`<div class="row modes"><button id=drawMode class=chosen>Çizim</button><button id=textMode>Yazı</button><button id=post class=primary>Gönder ↗</button></div>
+ $('#panel').innerHTML=`<div class="row modes"><button id=drawMode class=chosen>Çizim</button><button id=textMode>Yazı</button>${s.plus?'<button id=moreTools>＋</button>':''}<button id=post class=primary>Gönder ↗</button></div>
  <div class=sheet><canvas id=artboard width=840 height=1050></canvas><textarea id=letterText hidden maxlength="${s.plus?5000:1000}" placeholder="${displayName(1-i)} için…"></textarea></div>
  <div id=dock><div class=row>${['Kalem','Fırça','Fosforlu','Silgi','Fotoğraf','Geri al','Yinele'].map((v,j)=>'<button aria-label="'+v+'" title="'+v+'">'+symbol(icons[j])+'</button>').join('')}</div>
  <div class=palette>${colors.map((v,j)=>'<button aria-label="Renk '+(j+1)+'" style="--tone:'+v+'"></button>').join('')}</div>
  <div class=row><small>Kalınlık</small><input id=weight aria-label="Kalınlık" type=range min=2 max=60 value=9><button id=wipe>Temizle</button></div><input id=importPic type=file accept="image/*" hidden></div>
- <small hidden id=textInfo></small>`
+ <small hidden id=textInfo></small>
+ ${s.plus?`<div id=extraBox hidden><div class=row><b>Premium</b><button onclick="document.querySelector('#extraBox').hidden=true">Bitti</button></div>
+ <select id=fxBrush aria-label="Fırça"><option value="">Normal çizim</option><option value="glow">Neon fırça</option><option value="dash">Kesik çizgi</option></select>
+ <select id=stickerPick aria-label="Çıkartma"><option value="">Çıkartma yok</option>${stickers.map(x=>'<option>'+x+'</option>').join('')}</select>
+ <label>Gönderim · Türkiye saati<input type=datetime-local id=sendAt></label><small>Şimdi göndermek için boş bırak.</small>
+ <button id=micRecord class=soft>Ses kaydet · 30 sn</button><audio id=recorded controls hidden></audio><button hidden id=eraseVoice>Sesi sil</button></div>`:''}`
+ const extras=s.plus?advanced($('#post')):null
  const canvas=$('#artboard'),ctx=canvas.getContext('2d'),tools=$('#dock .row').children,text=$('#letterText'),post=$('#post'),palette=$('#dock .palette').children
  let color=0,tool=0,actions=[],future=[],stroke=null
  function replay(){
  ctx.fillStyle='#fffdf9';ctx.fillRect(0,0,840,1050)
  for(let a of actions){
  if(a.photo){let im=a.photo,r=Math.min(840/im.width,1050/im.height);ctx.drawImage(im,(840-im.width*r)/2,(1050-im.height*r)/2,im.width*r,im.height*r);continue}
- let points=a.points;ctx.save();ctx.lineJoin=ctx.lineCap='round';ctx.lineWidth=a.width;ctx.strokeStyle=a.color;ctx.globalAlpha=a.alpha
+ let points=a.points;ctx.save();ctx.lineJoin=ctx.lineCap='round';ctx.lineWidth=a.width;ctx.strokeStyle=a.color;if(a.fx==='glow'){ctx.shadowBlur=26;ctx.shadowColor=a.color;ctx.strokeStyle='#fff'}if(a.fx==='dash')ctx.setLineDash([a.width*2,a.width*1.6]);ctx.globalAlpha=a.alpha
  ctx.beginPath();ctx.moveTo(...points[0]);for(let j=1;j<points.length;j++){
  let [x,y]=points[j-1],[u,v]=points[j];ctx.quadraticCurveTo(x,y,(u+x)/2,(y+v)/2)}
  let [u,v]=points.at(-1);ctx.lineTo(u+.1,v+.1);ctx.stroke();ctx.restore()
@@ -1249,7 +1370,7 @@ function compose(){
  canvas.onpointerdown=e=>{
  if(!e.isPrimary)return
  canvas.setPointerCapture(e.pointerId);future=[]
- stroke={color:tool===3?'#fffdf9':colors[color],alpha:[1,.78,.3,1][tool],width:$('#weight').value*[1,2,4,4][tool],points:[pt(e)]}
+ stroke={fx:tool===3?'':extras?.brush(),color:tool===3?'#fffdf9':colors[color],alpha:[1,.78,.3,1][tool],width:$('#weight').value*[1,2,4,4][tool],points:[pt(e)]}
  actions.push(stroke);replay()
  }
  canvas.onpointermove=e=>{if(stroke&&e.isPrimary){stroke.points.push(pt(e));replay()}}
@@ -1269,7 +1390,7 @@ function compose(){
  info();if(typing)text.focus()
  }
  $('#drawMode').onclick=()=>mode(false);$('#textMode').onclick=()=>mode(true);text.oninput=info
- post.onclick=()=>{let pic=actions.length?canvas.toDataURL('image/jpeg',.84):'';if(pic.length>750000)pic=canvas.toDataURL('image/jpeg',.57);send({type:'letter',body:text.value,pic})}
+ post.onclick=()=>{let pic=actions.length?canvas.toDataURL('image/jpeg',.84):'';if(pic.length>750000)pic=canvas.toDataURL('image/jpeg',.57);extras?extras.submit(text.value,pic):send({type:'letter',body:text.value,pic})}
 }
 function alternate(shell){
  if(shell.querySelector('.cachedPet'))return
@@ -1672,10 +1793,10 @@ function fullPanel(title,kind){
  popup(title,'<section id="panel"></section>')
  dlg.className='large '+kind
 }
-function rewardInfo(){msg('Ödüllü reklamlar henüz açık değil. Coin eklenmedi.')}
+function rewardInfo(){order('ad')}
 function boutique(focusItem){
  fullPanel('Mağaza','shop')
- $('#panel').innerHTML='<div class="fitting meadow"><div id=fit></div><button class=rewardAd type=button onclick="rewardInfo()"><span aria-hidden=true>▶</span> Reklam izle<br>Coin kazan</button><b class=wallet>'+s.pet.coins+' coin</b></div><div class=stock><aside>'+Object.entries(sections).map(([k,label])=>btn(label,"listCat('"+k+"')")).join('')+'</aside><div class=shelf><div id=products></div><div id=productPage></div></div></div><div id=pick></div>'
+ $('#panel').innerHTML='<div class="fitting meadow"><div id=fit></div><button class=rewardAd type=button onclick="rewardInfo()"><span aria-hidden=true>▶</span> Reklam izle<br>Coin kazan</button><button type=button class=wallet onclick="packages()">＋ '+s.pet.coins+' coin</button></div><div class=stock><aside>'+Object.entries(sections).map(([k,label])=>btn(label,"listCat('"+k+"')")).join('')+'</aside><div class=shelf><div id=products></div><div id=productPage></div></div></div><div id=pick></div>'
  listCat(cat,0,focusItem)
 }
 function productPage(page){listCat(cat,page)}
@@ -1723,11 +1844,11 @@ function premium(){
  <tr><td>Karakter sınırı</td><td>1.000</td><td>5.000</td></tr>
  <tr><td>Günlük havuç / kişi</td><td>3</td><td>5</td></tr>
  <tr><td>Fotoğraflı not</td><td><span class=yes aria-label="Var">✓</span></td><td><span class=yes aria-label="Var">✓</span></td></tr>
- ${['Sesli not','Zamanlanmış gönderim','Özel çizim araçları','Hareketli çıkartmalar'].map(x=>'<tr><td>'+x+'</td><td><span class=no aria-label="Yok">×</span></td><td><span class=soon>Yakında</span></td></tr>').join('')}
+ ${['Sesli not','Zamanlanmış gönderim','Özel çizim araçları','Hareketli çıkartmalar'].map(x=>'<tr><td>'+x+'</td><td><span class=no aria-label="Yok">×</span></td><td><span class=yes aria-label="Var">✓</span></td></tr>').join('')}
  </tbody></table>
- <button type=button class="primary purchase" onclick="msg('Satın alma henüz açılmadı. Ücret alınmadı.')"><strong>Hemen Al – ${premiumPrice}</strong><span>Tek paket, ikiniz için de geçerli.</span></button>
- <small>Aylık örnek fiyat · Satın alma henüz açık değil.</small>
- ${btn(s.plus?'Denemeyi bitir ve Free’ye dön':'İkiniz için ücretsiz dene',"send({type:'plus'})",'soft')}
+ <button type=button class="primary purchase" onclick="order('premium')"><strong>Hemen Al – ${premiumPrice}</strong><span>Tek paket, ikiniz için de geçerli.</span></button>
+ <small>Aylık örnek fiyat · Ödeme sağlayıcısı gerektirir.</small>
+ ${s.until?btn('Üyeliği yönet','billing()','soft'):btn(s.plus?'Denemeyi bitir ve Free’ye dön':'İkiniz için ücretsiz dene',"send({type:'plus'})",'soft')}
  </section>`)
 }
 function carrotTime(t=Date.now()){
