@@ -385,7 +385,7 @@ main .journal{height:100%;gap:1.2cqh}
 .pinHeart svg{width:17px;height:17px;filter:drop-shadow(0 2px 3px #c2234826)}
 @media(prefers-reduced-motion:reduce){.journal .axis .rail,.journal .axis .rail button{transition:none}}
 
-/* Alpha 0.4.10: bounded text and consistent album proportions */
+/* Alpha 0.4.11: bounded text and consistent album proportions */
 main .journal{height:calc(100% - 8px)}
 .journal .duet section{min-height:clamp(114px,22cqh,180px)}
 .dayInfo .row{min-width:0;gap:8px}
@@ -446,6 +446,22 @@ header:has(.premiumBadge) .row{gap:7px;flex-shrink:0}
 .care .actions .refill{padding:3px 5px}
 .refill strong{font-size:16px;font-variant-numeric:tabular-nums;letter-spacing:.5px}
 .care .refill small{font-size:10px;color:inherit;font-weight:500}
+dialog .offer{gap:clamp(6px,1.35dvh,12px);margin-top:8px}
+.offer table{table-layout:fixed;font-size:clamp(12px,3.38vw,14px)}
+.offer :is(td,th){padding:clamp(3px,calc(2dvh - 7px),10px) 2px;line-height:1.2}
+.offer :is(td,th):first-child{width:53%}
+.offer :is(td,th):last-child{width:27%}
+.offer .yes,.offer .no{font-weight:800;color:#16734f}
+.offer .no{color:#bc2843}
+.offer .soon{font-size:.91em;font-weight:600;color:#963652}
+.shop .fitting .rewardAd{position:absolute;left:9px;top:9px;z-index:3;min-height:40px;padding:6px 10px 6px 30px;background:#fff9ebf5;color:#703816;font-size:12px;line-height:1.22;font-weight:700;text-align:left;border:1px solid #fff9db;border-radius:15px;box-shadow:0 2px 6px #40210a24}
+.rewardAd span{position:absolute;left:7px;top:50%;transform:translateY(-50%);background:#e5a436;color:#fff;border-radius:50%;width:18px;height:18px;line-height:18px;text-align:center;font-size:9px}
+@media(max-height:650px),(max-width:350px){
+.offer p{font-size:12px}.offer table{font-size:11.5px}.offer small{font-size:11px}
+.offer .purchase span{font-size:12px}.offer .purchase strong{font-size:15px}
+.offer button{min-height:32px;padding:7px}.offer :is(td,th){padding:4px 1px}
+.shop .fitting .rewardAd{font-size:10px;padding-right:6px;left:5px;top:5px}
+}
 </style><button hidden id=connection onclick="refreshDate()"></button><header></header><main><section class=card>KaramDate · Bu önizleme açılmıyorsa mobil bağlantıyı kullan.</section></main><nav></nav><dialog></dialog><div hidden id=toast></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
@@ -587,7 +603,7 @@ function badge(n){
 }
 function settings(){
  const u=s.users[i]
- popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.4.10</small></div></div><div class=pad>'+
+ popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.4.11</small></div></div><div class=pad>'+
  btn('Profili düzenle','editIdentity()','primary')+
  (pair()?btn(s.plus?'Premium · Deneme':'Free · Premium’u dene','premium()','soft')+btn('Tanışma tarihini düzenle','meet()','soft'):btn('Davet kodunu yenile','rotateCode()','soft'))+
  btn('Hesap ve güvenlik','accountPanel()','soft')+btn('Çıkış yap','logout()')+'</div>')
@@ -713,7 +729,7 @@ const base=location.origin+location.pathname,files=new Map()
 function loginScreen(){
  $('header').innerHTML='<div class=brand><div class=logo></div>Karam<b>Date</b></div>'
  $('nav').innerHTML=''
- m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.4.10</div><h1>İki kalp,<br>bir takvim.</h1></section><form class="card stack" onsubmit="authenticate(event)"><label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button><small id=authInfo role=status></small></form></div>'
+ m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.4.11</div><h1>İki kalp,<br>bir takvim.</h1></section><form class="card stack" onsubmit="authenticate(event)"><label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button><small id=authInfo role=status></small></form></div>'
 }
 async function authenticate(ev){
  ev.preventDefault()
@@ -764,7 +780,7 @@ async function api(a,rev=version){
  const data=result,error=false
  if(error||!data)throw Error('Sunucuya bağlanılamadı. Kurulumu ve oturumu kontrol et.')
  if(data.error)throw Error(data.error)
- if(data.api!==48)throw Error('Supabase karamdate fonksiyonunu 0.4.10 sürümüne güncelle.')
+ if(data.api!==48)throw Error('Supabase karamdate fonksiyonunu 0.4.9 sürümüne güncelle.')
  return data
 }
 async function hydrate(z){
@@ -1656,9 +1672,10 @@ function fullPanel(title,kind){
  popup(title,'<section id="panel"></section>')
  dlg.className='large '+kind
 }
+function rewardInfo(){msg('Ödüllü reklamlar henüz açık değil. Coin eklenmedi.')}
 function boutique(focusItem){
  fullPanel('Mağaza','shop')
- $('#panel').innerHTML='<div class="fitting meadow"><div id=fit></div><b class=wallet>'+s.pet.coins+' coin</b></div><div class=stock><aside>'+Object.entries(sections).map(([k,label])=>btn(label,"listCat('"+k+"')")).join('')+'</aside><div class=shelf><div id=products></div><div id=productPage></div></div></div><div id=pick></div>'
+ $('#panel').innerHTML='<div class="fitting meadow"><div id=fit></div><button class=rewardAd type=button onclick="rewardInfo()"><span aria-hidden=true>▶</span> Reklam izle<br>Coin kazan</button><b class=wallet>'+s.pet.coins+' coin</b></div><div class=stock><aside>'+Object.entries(sections).map(([k,label])=>btn(label,"listCat('"+k+"')")).join('')+'</aside><div class=shelf><div id=products></div><div id=productPage></div></div></div><div id=pick></div>'
  listCat(cat,0,focusItem)
 }
 function productPage(page){listCat(cat,page)}
@@ -1699,11 +1716,15 @@ function premiumBadge(){
 function premium(){
  popup('KaramDate Premium',`<section class=offer>
  <p>Tek üyelikle ikiniz de Premium olursunuz.</p>
- <table aria-label="Kişi başına kullanım hakları">
- <thead><tr><th>Kişi başına</th><th>Free</th><th>Premium</th></tr></thead>
- <tbody><tr><td>Günlük gönderim</td><td>10</td><td>Sınırsız</td></tr>
- <tr><td>Günlük havuç</td><td>3</td><td>5</td></tr>
- <tr><td>Not başına karakter</td><td>1.000</td><td>5.000</td></tr></tbody></table>
+ <table aria-label="Free ve Premium karşılaştırması">
+ <thead><tr><th>Özellik</th><th>Free</th><th>Premium</th></tr></thead>
+ <tbody><tr><td>Günlük gönderim / kişi</td><td>10</td><td>Sınırsız</td></tr>
+ <tr><td>Çift başına toplam</td><td>20</td><td>Sınırsız</td></tr>
+ <tr><td>Karakter sınırı</td><td>1.000</td><td>5.000</td></tr>
+ <tr><td>Günlük havuç / kişi</td><td>3</td><td>5</td></tr>
+ <tr><td>Fotoğraflı not</td><td><span class=yes aria-label="Var">✓</span></td><td><span class=yes aria-label="Var">✓</span></td></tr>
+ ${['Sesli not','Zamanlanmış gönderim','Özel çizim araçları','Hareketli çıkartmalar'].map(x=>'<tr><td>'+x+'</td><td><span class=no aria-label="Yok">×</span></td><td><span class=soon>Yakında</span></td></tr>').join('')}
+ </tbody></table>
  <button type=button class="primary purchase" onclick="msg('Satın alma henüz açılmadı. Ücret alınmadı.')"><strong>Hemen Al – ${premiumPrice}</strong><span>Tek paket, ikiniz için de geçerli.</span></button>
  <small>Aylık örnek fiyat · Satın alma henüz açık değil.</small>
  ${btn(s.plus?'Denemeyi bitir ve Free’ye dön':'İkiniz için ücretsiz dene',"send({type:'plus'})",'soft')}
