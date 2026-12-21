@@ -385,7 +385,7 @@ main .journal{height:100%;gap:1.2cqh}
 .pinHeart svg{width:17px;height:17px;filter:drop-shadow(0 2px 3px #c2234826)}
 @media(prefers-reduced-motion:reduce){.journal .axis .rail,.journal .axis .rail button{transition:none}}
 
-/* Alpha 0.5.1: bounded text and consistent album proportions */
+/* Alpha 0.5.3: bounded text and consistent album proportions */
 main .journal{height:calc(100% - 8px)}
 .journal .duet section{min-height:clamp(114px,22cqh,180px)}
 .dayInfo .row{min-width:0;gap:8px}
@@ -615,7 +615,7 @@ function badge(n){
 }
 function settings(){
  const u=s.users[i]
- popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.5.1</small></div></div><div class=pad>'+
+ popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.5.3</small></div></div><div class=pad>'+
  btn('Profili düzenle','editIdentity()','primary')+
  (pair()?btn(s.plus?'Premium · Deneme':'Free · Premium’u dene','premium()','soft')+btn('Tanışma tarihini düzenle','meet()','soft'):btn('Davet kodunu yenile','rotateCode()','soft'))+
  btn('Bildirimler','pushPanel()','soft')+btn('Satın almalar','billing()','soft')+btn('Hesap ve güvenlik','accountPanel()','soft')+btn('Çıkış yap','logout()')+'</div>')
@@ -742,7 +742,7 @@ const base=location.origin+location.pathname,files=new Map()
 function loginScreen(){
  $('header').innerHTML='<div class=brand><div class=logo></div>Karam<b>Date</b></div>'
  $('nav').innerHTML=''
- m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.5.1</div><h1>İki kalp,<br>bir takvim.</h1></section><form class="card stack" onsubmit="authenticate(event)"><label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button><small id=authInfo role=status></small></form></div>'
+ m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.5.3</div><h1>İki kalp,<br>bir takvim.</h1></section><form class="card stack" onsubmit="authenticate(event)"><label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button><small id=authInfo role=status></small></form></div>'
 }
 async function authenticate(ev){
  ev.preventDefault()
@@ -771,40 +771,82 @@ async function load(){
  cloud=window.supabase.createClient('https://hznzqgxzvuffhuvjzaaz.supabase.co','sb_publishable_XuuVq4cpqsjQi8NRi8Hffw_mioSESVI',{auth:{storageKey:'karamdate47'}})
  const {data:{session}}=await cloud.auth.getSession()
  if(!session){loginScreen();if(recoveryLink)msg('Bağlantı geçersiz. Yeni bağlantı iste.');return}
- account=session.user.id
- cloud.auth.onAuthStateChange((event,z)=>{if(ready&&z?.user.id!==account)location.reload()})
+ account=session.user.id;activeSession=session
+ cloud.auth.onAuthStateChange((event,z)=>{if(z?.user.id===account)activeSession=z;else if(ready){activeSession=null;ready=false;location.reload()}})
  m.innerHTML='<section class="card stack"><span id=bootText role=status>Takvimin açılıyor…</span>'+btn('Yeniden dene','location.reload()','soft')+btn('Çıkış yap','logout()')+'</section>'
  ready=true
- setTimeout(()=>{const el=$('#bootText');if(el&&!bootFailed)el.textContent='Sunucudan yanıt bekleniyor. 25 saniye içinde yanıt gelmezse yeniden dene.'},8000)
+ setTimeout(()=>{const el=$('#bootText');if(el&&!bootFailed)el.textContent='Takvim için ikinci bağlantı yolu deneniyor…'},8000)
  if(recoveryLink){history.replaceState({},'',base);passwordForm()}
- try{channel=cloud.channel('kd47-'+account).on('postgres_changes',{event:'*',schema:'public',table:'kd47_signal',filter:'account=eq.'+account},()=>refreshDate()).subscribe()}catch{networkStatus('Anlık bağlantı bekleniyor.')}
  await send({type:'read'})
+ try{channel=cloud.channel('kd47-'+account).on('postgres_changes',{event:'*',schema:'public',table:'kd47_signal',filter:'account=eq.'+account},()=>refreshDate()).subscribe()}catch{networkStatus('Anlık bağlantı bekleniyor.')}
 }
 
-navigator.serviceWorker?.addEventListener('message',refreshDate)
+let pendingNotes=new URLSearchParams(location.search).get('open')==='notes'
+function openIncoming(){
+ if(!pendingNotes||!pair()||!s.met||dlg.open||document.hidden||writing)return
+ pendingNotes=false
+ const latest=(s.letters||[]).slice().reverse().find(l=>l.by!==i)
+ archive=!!latest&&latest.day<now()
+ msgPage=Math.max(0,(s.letters||[]).filter(l=>archive?l.day<now():l.day===now()).reverse().indexOf(latest))
+ tab=4
+ render()
+ if(s.letters?.some(l=>l.by!==i&&!l.read))setTimeout(()=>send({type:'seen',count:s.letters.length}),250)
+}
+navigator.serviceWorker?.addEventListener('message',e=>{
+ if(e.data==='kd-open-notes')pendingNotes=true
+ refreshDate()
+})
+if(navigator.serviceWorker)navigator.serviceWorker.getRegistration('./').then(r=>r?.active?.scriptURL===new URL('./sw.js',location.href).href?r.update():null).catch(()=>{})
 document.addEventListener('visibilitychange',refreshDate)
 dlg.addEventListener('close',()=>setTimeout(refreshDate,250))
-let bootFailed=false,legacyServer=false
+let activeSession=null,bootFailed=false,legacyServer=false
 function bootError(t){
  const el=$('#bootText')
  if(el){bootFailed=true;el.textContent='Takvim açılamadı. '+t}
 }
+async function getToken(){
+ let session=activeSession
+ if(!session||session.expires_at*1000<Date.now()+30000){
+ let timer
+ try{
+ session=(await Promise.race([cloud.auth.getSession(),new Promise((_,fail)=>{timer=setTimeout(()=>fail(Error('OTURUM · Yenileme zaman aşımı.')),4500)})])).data.session
+ }finally{clearTimeout(timer)}
+ }
+ if(!session||session.user.id!==account)throw Error('OTURUM · Yeniden giriş gerekli.')
+ return session
+}
+async function readRoute(session,rev){
+ const ctl=new AbortController(),id=setTimeout(()=>ctl.abort(),6500)
+ try{
+ const response=await fetch('https://hznzqgxzvuffhuvjzaaz.supabase.co/rest/v1/rpc/kd_calendar_52',{method:'POST',cache:'no-store',headers:{apikey:'sb_publishable_XuuVq4cpqsjQi8NRi8Hffw_mioSESVI',authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({last_rev:missingFiles?-1:rev,last_room:room||''}),signal:ctl.signal})
+ if(!response.ok)throw Error(String(response.status))
+ const z=await response.json()
+ if(!z?.same&&!Array.isArray(z?.s?.users))throw Error('veri biçimi')
+ legacyServer=false
+ return z
+ }finally{clearTimeout(id)}
+}
 async function api(a,rev=version){
- const timeout=new AbortController(),timerId=setTimeout(()=>timeout.abort(),25000)
+ const session=await getToken()
+ let first=''
+ if(a.type==='read'){
+ try{return await readRoute(session,rev)}catch(e){first='SQL '+(e.name==='AbortError'?'zaman aşımı':e.message)+' · '}
+ }
+
+ const timeout=new AbortController(),timerId=setTimeout(()=>timeout.abort(),a.type==="read"?9500:25000)
  let result
  try{
- const {data:{session}}=await cloud.auth.getSession()
- if(!session||session.user.id!==account)throw Error('Oturumu yenile.')
+
  const response=await fetch('https://hznzqgxzvuffhuvjzaaz.supabase.co/functions/v1/karamdate',{method:'POST',headers:{apikey:'sb_publishable_XuuVq4cpqsjQi8NRi8Hffw_mioSESVI',authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({a:{...a,expectedRoom:room},version:missingFiles&&a.type==='read'?-1:rev}),signal:timeout.signal})
  if(!response.ok){
  const reason=await response.json().catch(()=>({}))
  throw Error('Sunucu '+response.status+' '+String(reason.code||'')+'. '+(response.status===401?'Oturum doğrulanamadı.':'karamdate fonksiyonunu kontrol et.'))
  }
  result=await response.json()
- }finally{clearTimeout(timerId)}
+ }catch(e){throw Error(first+'Edge '+(e.name==='AbortError'?'zaman aşımı':e.message))}finally{clearTimeout(timerId)}
  const data=result,error=false
  if(error||!data)throw Error('Sunucuya bağlanılamadı. Kurulumu ve oturumu kontrol et.')
- if(data.error)throw Error(data.error)
+ if(data.error)throw Error(first+data.error)
  if(a.type==='read')legacyServer=data.api===48&&!data.features
  if(data.api!==48)throw Error('Supabase karamdate fonksiyonunu 0.5.0 sürümüne güncelle.')
  return data
@@ -863,7 +905,8 @@ async function perform(a){
  networkStatus('')
  if(z.deleted){await logout();return}
  if(z.detached){sessionStorage.removeItem('kdInvite');location.replace(base);location.reload();return}
- if(z.same)return
+ if(z.same){openIncoming();return}
+ if(!ready)return
  if(room&&room!==z.room){files.clear();location.replace(base);location.reload();return}
  if(z.s.users.length){invite='';sessionStorage.removeItem('kdInvite');history.replaceState({},'',base)}
  
@@ -876,6 +919,7 @@ async function perform(a){
  if(a.type!=='read'){dlg.close();if(a.type==='save'){day=a.day;month=day.slice(0,7);tab=0}if(a.type==='profile'&&!local){invite='';history.replaceState({},'',base)}}
  if(a.type==='feed')mealtime=performance.now()
  render()
+ if(a.type==='read'&&pendingNotes&&!dlg.open&&!document.hidden&&!writing&&pair()&&s.met){openIncoming();return}
  if(legacyServer)networkStatus('Sunucu eski · karamdate 0.5.0 gerekli')
  if(a.type==='letter'){msgPage=0;archive=false;mail();msg(a.when?'Notun planlandı.':'Notun gönderildi ♥')}
  if(a.type==='read'&&(s.letters?.length||0)>before){alertMail();if(tab===4&&s.letters.some(l=>l.by!==i&&!l.read))setTimeout(()=>send({type:'seen',count:s.letters.length}),250)}
@@ -889,8 +933,8 @@ async function perform(a){
  if(a.type==='note')msg('Anın kaydedildi.')
  }catch(e){
  if(a.type==='read'){
- bootError(e.name==='AbortError'?'Sunucu yanıtı gecikti.':e.message)
- networkStatus('Bağlantı kesildi · Yeniden dene')
+ if($('#bootText')){bootError(e.message);networkStatus('');return}
+ networkStatus('Bağlantı kesildi · Yeniden dene');return
  }
  else pendingRefresh=true
  msg(e.name==='AbortError'?'Yanıt gecikti. Tekrar göndermeden önce kaydı kontrol et.':e.message)
@@ -1127,6 +1171,7 @@ function edit(id){
  <p>Bu buluşma ortak takvimden ve Anılar’dan silinecek. İkinizin de bu buluşmaya eklediği notlar ve fotoğraflar silinecek. Bu işlemi geri alamazsın.</p>
  <div class=meetingActions><button type=button class=soft id=keepDate>Vazgeç</button><button type=button class=removeMeeting id=confirmDelete>Kalıcı olarak sil</button></div></section>`:''}`)
 
+ dlg.classList.add('meetingSheet')
  const f=$('#eventForm'),dateField=f.elements.day
  function sync(){
  let future=dateField.value>now()
@@ -1247,7 +1292,19 @@ function fitScreen(){
  root.style.setProperty('--vh',h+'px')
  root.style.setProperty('--top',(v?.offsetTop||0)+'px')
  const typing=dlg.open&&window.innerHeight-h>110&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)
- dlg.classList.toggle('typing',typing)
+ const meeting=dlg.classList.contains('meetingSheet')
+ dlg.classList.toggle('usingKeys',typing&&meeting)
+ if(meeting&&typing){
+ const field=document.activeElement
+ requestAnimationFrame(()=>{
+ if(field!==document.activeElement||!dlg.open)return
+ const b=dlg.getBoundingClientRect(),r=field.getBoundingClientRect()
+ if(r.bottom>b.bottom-14)dlg.scrollTop+=r.bottom-b.bottom+14
+ else if(r.top<b.top+14)dlg.scrollTop+=r.top-b.top-14
+ })
+ }
+ dlg.classList.toggle('typing',typing&&!meeting)
+ if(meeting)return
  if(typing&&!dlg.querySelector('.finishKey')){
  let b=document.createElement('button');b.className='finishKey soft';b.type='button';b.textContent='Bitti';b.onpointerdown=e=>{e.preventDefault();document.activeElement.blur()};dlg.appendChild(b)
  }
@@ -1256,8 +1313,9 @@ function fitScreen(){
  window.addEventListener('resize',measure)
  document.addEventListener('focusin',measure)
  document.addEventListener('focusout',()=>setTimeout(measure,80))
- for(const t of ['gesturestart','gesturechange','gestureend','dblclick','wheel'])document.addEventListener(t,e=>e.preventDefault(),{passive:false})
- document.addEventListener('touchmove',e=>{if(e.touches.length>1||!e.target.closest('input[type=range]'))e.preventDefault()},{passive:false})
+ for(const t of ['gesturestart','gesturechange','gestureend','dblclick'])document.addEventListener(t,e=>e.preventDefault(),{passive:false})
+ document.addEventListener('wheel',e=>{if(e.ctrlKey||!e.target.closest('dialog.meetingSheet'))e.preventDefault()},{passive:false})
+ document.addEventListener('touchmove',e=>{if(e.touches.length>1||!e.target.closest('input[type=range],dialog.meetingSheet'))e.preventDefault()},{passive:false})
  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','=','-','0'].includes(e.key))e.preventDefault()})
  measure()
 }
@@ -1330,21 +1388,29 @@ function pushPanel(){
 }
 async function setPush(off){
  try{
+ if(!off&&/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!window.matchMedia('(display-mode: standalone)').matches)throw Error('Safari’den ana ekrana ekle, sonra KaramDate simgesinden aç.')
  if(!('serviceWorker' in navigator)||!window.PushManager||!window.Notification)throw Error('Ana ekran uygulamasından tekrar dene.')
  const prefs=Array.from(dlg.querySelectorAll('.pushChoice:checked'),x=>x.value)
  if(!off&&!prefs.length)throw Error('Bir bildirim türü seç.')
+ if(!off&&Notification.permission==='denied')throw Error('Ayarlar → Bildirimler → KaramDate bölümünden izin ver.')
  if(!off&&await Notification.requestPermission()!=='granted')throw Error('Bildirim izni gerekli.')
  await navigator.serviceWorker.register('./sw.js')
  const reg=await navigator.serviceWorker.ready
  let sub=await reg.pushManager.getSubscription()
- if(!sub&&!off){
+ if(!off){
  const {key}=await api({type:'pushKey'})
- sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
+ const bytes=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(key.length/4)*4,'=')),c=>c.charCodeAt(0))
+ const previous=sub?.options?.applicationServerKey
+ if(previous&&(previous.byteLength!==bytes.length||new Uint8Array(previous).some((v,k)=>bytes[k]!==v))){
+ await sub.unsubscribe()
+ sub=null
+ }
+ if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes})
  }
  if(sub)await api({type:'push',sub:sub.toJSON(),prefs,off})
  if(off&&sub)await sub.unsubscribe()
  localStorage.setItem('prefs'+account,JSON.stringify(off?[]:prefs))
- dlg.close();msg(off?'Bildirimler kapalı.':'Tercihler kaydedildi.')
+ dlg.close();msg(off?'Bildirimler kapalı.':'Kayıt tamam. Test bildirimini kontrol et.')
  }catch(e){msg(e.message)}
 }
 async function order(sku){
