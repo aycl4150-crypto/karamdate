@@ -506,7 +506,7 @@ main .journal{height:100%;gap:1.2cqh}
 .pinHeart svg{width:17px;height:17px;filter:drop-shadow(0 2px 3px #c2234826)}
 @media(prefers-reduced-motion:reduce){.journal .axis .rail,.journal .axis .rail button{transition:none}}
 
-/* Alpha 0.5.13: bounded text and consistent album proportions */
+/* Alpha 0.5.14: bounded text and consistent album proportions */
 main .journal{height:calc(100% - 8px)}
 .journal .duet section{min-height:clamp(114px,22cqh,180px)}
 .dayInfo .row{min-width:0;gap:8px}
@@ -640,9 +640,11 @@ dialog.kdWrap::backdrop{background:#100818}
 #kwFoot.finish #kwMix{background:#ffffff1c;color:white;backdrop-filter:blur(18px)}
 #kwFoot.finish button:disabled{opacity:.55}
 #kwHead:has(button:nth-of-type(3)) b{font-size:clamp(11px,3.25vw,14px);line-height:1.2}
-dialog.kdWrap .kwPin{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;background:transparent;border:0}
-.kwPin svg{box-sizing:content-box;border-radius:50%;padding:7px;color:white;background:#230c28b8;box-shadow:0 2px 9px #18062050}
-.kwPin[aria-pressed=true] svg{background:#ffdfa2;color:#4f1532}
+dialog.kdWrap button.kwPin{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;background:transparent;border:0;border-radius:8px;min-width:0;padding:0}
+.kwPin svg{position:absolute;top:calc(114% - 10px);box-sizing:content-box;border-radius:50%;padding:4px;color:#431330;background:#ffe3a9;box-shadow:0 1px 9px #44153155;opacity:0;transform:scale(.6);transition:opacity .2s,transform .24s}
+.kwPin[aria-pressed=true] svg{opacity:1;transform:scale(1)}
+#kwFoot.finish{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+dialog.kdWrap #kwFoot.finish button{padding:0;width:100%;min-width:0}
 dialog.kdWrap [hidden]{display:none!important}
 #kwHint,#kwCredit{position:absolute;bottom:calc(70px + env(safe-area-inset-bottom));left:3%;right:3%;font:600 12px/1.3 system-ui;text-align:center;color:#ffe4da}
 #kwCredit{font-size:12px;max-height:44px;overflow:auto;touch-action:pan-y;background:#221133e8;border-radius:8px}
@@ -850,23 +852,29 @@ async function kdWrapped(end=now()){
  const data=s,stats=kdYear(data,end),{events,year}=stats,frames=[],missing=[]
  const slots=events.map(e=>({e,items:(e.notes||[]).flatMap(note=>(note?.photos||[]).map((src,j)=>({src,id:kwMediaKeys.get(note.photos)?.[j],list:note.photos,j})))}))
  const total=slots.reduce((n,p)=>n+p.items.length,0)
- popup('Wrapped '+year,'<section id="kwLoad"><strong>Albümünüz hazırlanıyor</strong><progress value="0" max="'+Math.max(total,1)+'"></progress><p role="status"></p></section>')
- const panel=dlg.querySelector('#kwLoad'),progress=panel.querySelector('progress'),status=panel.querySelector('p')
- const active=()=>dlg.open&&panel.isConnected&&s===data
- let done=0
+ const story=kwPlay(end,stats,frames,total)
+ const active=()=>story.active()&&s===data
  const targets=slots.flatMap(({items,e},idx)=>items.map((item,j)=>({...item,e,idx,order:j})))
- const queue=targets.slice()
+ const queue=targets.slice().sort((a,b)=>Number(b.idx===0)-Number(a.idx===0)||a.order-b.order||a.idx-b.idx)
+ let remaining=queue.length,firstLeft=queue.filter(q=>q.idx===0).length
+ story.start(firstLeft)
+ const deadline=Date.now()+45000
+ async function bounded(task){
+  let timer
+  try{return await Promise.race([task,new Promise((_,fail)=>{timer=setTimeout(fail,Math.min(10500,Math.max(1,deadline-Date.now())))})])}
+  finally{clearTimeout(timer)}
+ }
  async function worker(){
-  while(queue.length&&active()){
+  while(queue.length&&active()&&Date.now()<deadline){
    const q=queue.shift()
    try{
     let src=q.src
     if(!src?.startsWith('data:image/')||src===placeholder){
-     src=await kwReadImage(q.id??src)
+     src=await bounded(kwReadImage(q.id??src))
      if(!active())return
      if(q.id!=null){files.set(q.id,src);q.list[q.j]=src}
     }
-    const im=new Image();im.src=src;await im.decode()
+    const im=new Image();im.src=src;await bounded(im.decode())
     if(!active())return
     if(!im.naturalWidth)throw Error()
     const hero=q.idx===0||q.idx===events.length-1
@@ -876,26 +884,19 @@ async function kdWrapped(end=now()){
     pic.getContext('2d').drawImage(im,0,0,pic.width,pic.height)
     frames.push({e:q.e,pic,idx:q.idx,order:q.order})
    }catch{missing.push(q)}
-   status.textContent=(++done)+' / '+total+' kare';progress.value=done
+   if(q.idx===0)firstLeft--
+   if(active())story.progress(firstLeft,--remaining)
   }
  }
  await Promise.all([worker(),worker(),worker()])
- if(!active())return
- frames.sort((a,b)=>a.idx-b.idx||a.order-b.order)
- const play=()=>kwPlay(end,stats,frames,total)
- if(missing.length){
-  status.textContent=missing.length+' kare yüklenemedi. '+[...new Set(missing.map(q=>fmt(q.e.day)))].slice(0,5).join(' · ')
-  const retry=document.createElement('button'),skip=document.createElement('button')
-  retry.textContent='Tekrar dene';retry.className='primary';retry.onclick=()=>kdWrapped(end)
-  skip.textContent='Mevcut karelerle izle';skip.className='soft';skip.onclick=play;panel.append(retry,skip)
- }else play()
+ if(active())story.finish()
 }
 
 function kwPlay(end,stats,photos,total){
  const {year,events,months,places,letters,days}=stats,names=s.users.map(u=>u.name).join(' & '),N=events.length
  const partyIndexes=events.flatMap((e,j)=>j>0&&j<N-1&&s.users.some(u=>u.birth?.slice(5)===e.day.slice(5))?[j]:[])
- const birthdayIndex=partyIndexes.find(j=>photos.some(p=>p.idx===j))??partyIndexes[0]
- const scenes=['intro' ,'days',...(N?['first','dates','month']:[]),...(places.length?['map']:[]),...(photos.length?['album']:[]),...(letters?['mail']:[]),...(s.pet&&end===now()?['pet']:[]),...(birthdayIndex!=null?['party']:[]),...(N>1?['last']:[]),'final']
+ let birthdayIndex=partyIndexes.find(j=>photos.some(p=>p.idx===j))??partyIndexes[0]
+ const scenes=['intro' ,'days',...(N?['first','dates','month']:[]),...(places.length?['map']:[]),...(total?['album']:[]),...(letters?['mail']:[]),...(s.pet&&end===now()?['pet']:[]),...(birthdayIndex!=null?['party']:[]),...(N>1?['last']:[]),'final']
  const palettes={party:["310d34","cf2566","ffbe8a","ffc068"],pet:['182048','8848ff','ffc275','ff8ec6'],
  intro:['140927','ff226d','ff9566','c09aff'],days:['081543','5e53ff','69fcea','f4bfff'],first:['320a20','ff464f','ffaf5b','fff0b1'],dates:['130935','9744ff','edff63','ff66bd'],month:['07261f','10be99','dbff52','89fff4'],map:['25103d','8631ef','ffa0e5','85cbff'],album:['151220','ba3c76','ffdaaa','ffabc0'],mail:['390a25','ff3148','ffbe8a','ff7bea'],last:['081939','2e5aff','b7edff','ef96ff'],final:['160821','fc2066','ffad77','fe8ce6']}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -913,35 +914,61 @@ function kwPlay(end,stats,photos,total){
  const gallery=events.map(e=>photos.filter(p=>p.e===e)),roll=gallery.flatMap(q=>q.slice(0,1))
  const sample=(all,n)=>all.length<=n?all:Array.from({length:n},(_,j)=>all[Math.round(j*(all.length-1)/(n-1))])
  const picks=sample(roll.length>=3?roll:photos,3).slice()
- for(const p of places.slice(0,3))p.local=photos.find(q=>kwPlaceKey(q.e.place||'')===kwPlaceKey(p.label))
+ let pending=total>0,waitFirst=false,queuedStep=false,dirty=true,alive=true
+ function refresh(){
+  if(!dirty)return
+  dirty=false
+  photos.sort((a,b)=>a.idx-b.idx||a.order-b.order)
+  for(const list of gallery)list.length=0
+  for(const p of photos)gallery[p.idx].push(p)
+  roll.splice(0,roll.length,...gallery.flatMap(q=>q.slice(0,1)))
+  highlights=sample(roll.filter(p=>bestIds.includes(+p.e.day.slice(5,7))),3)
+  birthdayIndex=partyIndexes.find(j=>gallery[j].length)??partyIndexes[0]
+  for(const p of podium){
+   const options=photos.filter(q=>kwPlaceKey(q.e.place||'')===kwPlaceKey(p.label))
+   const score=q=>Math.abs(Math.log(q.pic.width/q.pic.height/1.15))
+   p.local=options.sort((a,b)=>score(a)-score(b))[0]
+  }
+ }
+ function preparePoster(){
+  if(pins.length||!photos.length)return
+  picks.splice(0,picks.length,...sample(roll.length>=3?roll:photos,3))
+  picks.forEach(p=>seen.add(p))
+  positions=picks.length===1?[210]:picks.length===2?[112,298]:[79,210,341]
+  picks.forEach((_,j)=>pins.push(createPin(j)))
+  posterImage=null
+ }
  const locked=new Set(),seen=new Set(picks)
  let busy=false,cycle=0
  const footer=dlg.querySelector('#kwFoot'),header=dlg.querySelector('#kwHead')
  const mix=document.createElement('button');mix.id='kwMix';mix.textContent='⤨  Karıştır';mix.ariaLabel='Fotoğrafları karıştır'
  const hint=document.createElement('div');hint.id='kwHint';hint.role='status';dlg.append(hint)
- const positions=picks.length===1?[210]:picks.length===2?[112,298]:[79,210,341]
- const pins=picks.map((_,j)=>{
-  const btn=document.createElement('button');btn.className='kwPin';dlg.append(btn)
+ let positions=[]
+ const pins=[]
+ function createPin(j){
+  const btn=document.createElement('button');btn.className='kwPin';btn.hidden=true;dlg.append(btn)
   btn.onclick=()=>{if(busy)return;locked.has(j)?locked.delete(j):locked.add(j);pinState()}
   return btn
- })
+ }
  function pinState(){
   pins.forEach((btn,j)=>{
    const fixed=locked.has(j)
    btn.setAttribute('aria-pressed',fixed);btn.ariaLabel=(j+1)+'. fotoğrafı '+(fixed?'serbest bırak':'sabitle')
-   btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v'+(fixed?'3':'0')+'M12 14v3"/></svg>'
+   btn.innerHTML='<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4 4 8-9"/></svg>'
   })
-  hint.textContent=locked.size===pins.length?'Değiştirmek için bir kilidi aç':locked.size?locked.size+' fotoğraf sabit':'Korumak istediğin fotoğrafa dokun'
+  hint.textContent=locked.size===pins.length?'Değiştirmek için bir kareye dokun':locked.size?locked.size+' kare sabit · Bırakmak için tekrar dokun':'Sabitlemek için fotoğrafa dokun'
   mix.disabled=busy||locked.size===pins.length||pins.length<2&&photos.length<2
  }
  function layout(){
   const rect=canvas.getBoundingClientRect(),ratio=Math.min(rect.width/W,rect.height/H),scale=posterScale()*ratio
   pins.forEach((btn,j)=>{
    btn.style.left=rect.width/2+(positions[j]-210)*scale+'px'
-   btn.style.top=rect.height/2+(j===1&&pins.length===3?-152:-142)*scale+'px'
+   btn.style.top=rect.height/2-79*scale+'px'
+   btn.style.width=(pins.length===1?240:126)*scale+'px'
+   btn.style.height=185*scale+'px'
   })
  }
- function posterScale(){return Math.min((H-221)/746.666,.946)}
+ function posterScale(){return Math.min((H-251)/746.666,.93)}
  const observer=new ResizeObserver(layout);observer.observe(canvas)
  mix.onclick=()=>{
   if(busy||mix.disabled)return
@@ -1008,23 +1035,29 @@ function kwPlay(end,stats,photos,total){
   if(scenes[k]==='map')paint()
  }))).catch(()=>{})
  function winners(){
-  const factor=Math.min(1,(H-200)/522)
+  const factor=Math.min(1,(H-211)/570)
   c.save();c.translate(210,Y-8);c.scale(factor,factor)
-  type('B İ Z İ M   R O T A M I Z',-238,14,'#ffdf97',.1,800,0)
-  type(places.length+' farklı yer',-198,36,'#fff',.23,800,0)
+  type('B İ Z İ M   R O T A M I Z',-257,14,'#ffdf97',.1,800,0)
+  type(places.length+' farklı yer',-218,36,'#fff',.23,800,0)
   const single=podium.length===1
   podium.forEach(({label,n,google,local},j)=>{
    const f=ease((elapsed-.52-j*.57)/.75)
    if(!f)return
    const x=single?0:podium.length===2?(j? -90:89):[0,-103,103][j]
-   const y=single?10:podium.length===2?(j?68:-45):[-72,117,135][j]
-   const w=single?236:j?154:179,h=single?200:j?105:116,tone=['#ffda85','#e6ebff','#ffb88c'][j]
+   const y=single?10:podium.length===2?(j?68:-45):[-82,132,151][j]
+   const w=single?236:j?154:179,h=single?216:j?131:144,tone=['#ffda85','#e6ebff','#ffb88c'][j]
    c.save();c.translate(x,y);c.globalAlpha=f;c.scale(.78+.22*f,.78+.22*f)
    c.rotate((j===1?-.04:j===2?.04:0)*f)
    c.shadowColor='#15042ac0';c.shadowBlur=28;c.shadowOffsetY=9
    box(-w/2-5,-h/2-5,w+10,h+62,12,tone);c.shadowColor='transparent'
    c.save();c.beginPath();c.roundRect(-w/2,-h/2,w,h,8);c.clip()
-   if(google||local)crop(google||local.pic,-w/2,-h/2,w,h)
+   if(google||local){
+    const pic=google||local.pic
+    const scale=Math.min(w/pic.width,h/pic.height),iw=pic.width*scale,ih=pic.height*scale
+    c.save();c.filter='blur(12px)';crop(pic,-w*.69,-h*.69,w*1.38,h*1.38);c.restore()
+    box(-w/2,-h/2,w,h,0,'#21102b80')
+    c.drawImage(pic,-iw/2,-ih/2,iw,ih)
+   }
    else{
     box(-w/2,-h/2,w,h,0,'#401e53')
     bunnies(0,h*.42,h*.49);sparkle(0,-h*.32,7,tone)
@@ -1032,7 +1065,7 @@ function kwPlay(end,stats,photos,total){
    const shine=c.createLinearGradient(-w+f*w*2,-40,-w+f*w*2+60,30)
    shine.addColorStop(0,'#ffffff00');shine.addColorStop(.5,'#ffffff66');shine.addColorStop(1,'#ffffff00')
    c.fillStyle=shine;c.fillRect(-w/2,-h/2,w,h);c.restore()
-   box(-w/2-10,-h/2-13,35,35,18,'#230e36');line(j+1,-w/2+7,-h/2+4,20,tone,900)
+   box(-w/2-19,-h/2-15,29,29,15,'#230e36');line(j+1,-w/2-4.5,-h/2,17,tone,900)
    line(label,0,h/2+18,15,'#291333',800,w-4)
    line(n+' buluşma',0,h/2+42,13,'#56254a',600,w-4)
    sparkle(w/2,-h/2,8+3*Math.cos(elapsed*4+j),tone);c.restore()
@@ -1062,7 +1095,7 @@ function kwPlay(end,stats,photos,total){
   type('T A V Ş A N I N I Z   B U G Ü N',Y-222,15,b,2.78,750)
  }
  const peakN=Math.max(...months),bestIds=months.flatMap((n,j)=>n===peakN?[j+1]:[])
- const highlights=sample(roll.filter(p=>bestIds.includes(+p.e.day.slice(5,7))),3)
+ let highlights=sample(roll.filter(p=>bestIds.includes(+p.e.day.slice(5,7))),3)
  const monthName=n=>fmt(year+'-'+String(n).padStart(2,'0')+'-01',{month:'long'})
  const birthdays=e=>s.users.filter(u=>u.birth?.slice(5)===e.day.slice(5)).map(u=>u.name)
  function box(x,y,w,h,r,color){c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
@@ -1198,12 +1231,12 @@ function kwPlay(end,stats,photos,total){
    function card(p,x,y,...args){
     c.save();c.translate(x,y);c.scale(locked.has(picks.indexOf(p))?1:flip,1);instant(p,0,0,...args);c.restore()
    }
-   if(picks.length>1)card(picks[0],picks.length===2?112:79,300,126,174,-.13)
-   if(picks.length>2)card(picks[2],341,300,126,174,.13)
+   if(picks.length>1)card(picks[0],picks.length===2?112:79,292,122,166,-.08)
+   if(picks.length>2)card(picks[2],341,292,122,166,.08)
    const main=picks[picks.length===1?0:1]
-   card(main,picks.length===2?298:210,296,picks.length===1?235:142,186,picks.length===2?.09:-.035,fmt(main.e.day))
+   card(main,picks.length===2?298:210,289,picks.length===1?235:138,178,picks.length===2?.09:-.035)
   }else bunnies(210,405,148)
-  sparkle(47,194,19,'#ffecad');sparkle(354,402,18,'#ffecad')
+  sparkle(47,194,19,'#ffecad');sparkle(386,414,12,'#ffecad')
   box(20,438,380,218,26,'#ffefda')
   line(N+' buluşma',210,477,35,'#531937',800)
   const facts=[places.length&&places.length+' farklı yer',total&&total+' fotoğraf',letters&&letters+' not'].filter(Boolean)
@@ -1334,6 +1367,14 @@ function kwPlay(end,stats,photos,total){
   bars.forEach((v,j)=>v.style.transform='scaleX('+(j<k||final?1:j===k?t/duration():0)+')')
  }
  function go(j){
+  if(j>k&&pending&&((k===1&&waitFirst&&!photos.some(q=>q.idx===0))||scenes[j]==='final'&&!photos.length)){
+   queuedStep=true;return
+  }
+  queuedStep=false
+  refresh()
+  if(scenes[j]==='album'&&!photos.length)j+=j>k?1:-1
+  if(scenes[j]==='final')preparePoster()
+
   if(busy){busy=false;cycle++;posterImage=null;action.disabled=false}
   rainPage=0;k=Math.min(scenes.length-1,Math.max(0,j));t=paused?(scenes[k]==='dates'?3400:4300):0;prev=0;canvas.removeAttribute('aria-label');paint();controls()
  }
@@ -1341,12 +1382,13 @@ function kwPlay(end,stats,photos,total){
   if(!dlg.open||!canvas.isConnected)return cleanup()
   if(!document.hidden&&!paused&&time-stamp>=32){
    t+=prev?Math.min(90,time-prev):0;prev=stamp=time
-   if(t>=duration()&&k<scenes.length-1)go(k+1)
+   if(queuedStep)paint()
+   else if(t>=duration()&&k<scenes.length-1)go(k+1)
    else{paint();if(k<scenes.length-1)bars[k].style.transform='scaleX('+t/duration()+')'}
   }
   frame=requestAnimationFrame(tick)
  }
- function toggle(){paused=!paused;if(paused&&scenes[k]==='dates')rainPage=Math.max(0,Math.floor((t-2000)/2440));if(paused&&t<4300&&['pet','map','final'].includes(scenes[k])){t=4300;paint()}else if(paused&&t<1400){t=1400;paint()}prev=0;controls()}
+ function toggle(){queuedStep=false;paused=!paused;if(paused&&scenes[k]==='dates')rainPage=Math.max(0,Math.floor((t-2000)/2440));if(paused&&t<4300&&['pet','map','final'].includes(scenes[k])){t=4300;paint()}else if(paused&&t<1400){t=1400;paint()}prev=0;controls()}
  pause.onclick=()=>{if(k===scenes.length-1){paused=false;go(0)}else toggle()}
  close.onclick=()=>dlg.close();function step(dir){
   if(paused){
@@ -1378,8 +1420,22 @@ function kwPlay(end,stats,photos,total){
   })
  }
  function keys(e){if(e.key==='ArrowRight')next.click();if(e.key==='ArrowLeft')back.click()}
- function cleanup(){observer.disconnect();cycle++;cancelAnimationFrame(frame);cache.clear();posterImage=null;photos.forEach(p=>{p.pic.width=0;p.pic.height=0});dlg.removeEventListener('keydown',keys);dlg.removeEventListener('close',cleanup);if(dlg.contains(canvas)){dlg.classList.remove('kdWrap');canvas.remove()}}
+ function cleanup(){alive=false;observer.disconnect();cycle++;cancelAnimationFrame(frame);cache.clear();posterImage=null;photos.forEach(p=>{p.pic.width=0;p.pic.height=0});dlg.removeEventListener('keydown',keys);dlg.removeEventListener('close',cleanup);if(dlg.contains(canvas)){dlg.classList.remove('kdWrap');canvas.remove()}}
  dlg.addEventListener('keydown',keys);dlg.addEventListener('close',cleanup);go(0);frame=requestAnimationFrame(tick)
+ return {
+  active:()=>alive&&dlg.open&&canvas.isConnected,
+  start(n){waitFirst=n>0},
+  progress(n,left){
+   dirty=true;waitFirst=n>0
+   if(queuedStep&&(!waitFirst||photos.some(p=>p.idx===0)))go(k+1)
+   else if(scenes[k]==='first'&&gallery[0].length===0&&photos.some(p=>p.idx===0)){refresh();paint()}
+  },
+  finish(){
+   pending=false;dirty=true;refresh();preparePoster()
+   if(queuedStep)go(k+1)
+   else if(scenes[k]!=='final'){paint();controls()}
+  }
+ }
 }
 function kwSettings(){
  const y=+now().slice(0,4),last=y-(now().endsWith('-12-31')?0:1)
@@ -1391,7 +1447,7 @@ function kwSettings(){
 }
 function settings(){
  const u=s.users[i]
- popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.5.13</small></div></div><div class=pad>'+
+ popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.5.14</small></div></div><div class=pad>'+
  btn('Profili düzenle','editIdentity()','primary')+
  (pair()?btn(s.plus?'Premium · Deneme':'Free · Premium’u dene','premium()','soft')+btn('Tanışma tarihini düzenle','meet()','soft'):btn('Davet bağlantısını yenile','rotateCode()','soft'))+
  (iosBrowser()?btn('Ana ekrana ekle','homeGuide()','soft'):'')+btn('Bildirimler','pushPanel()','soft')+btn('Satın almalar','billing()','soft')+btn('Ayarlar','kwSettings()','soft')+btn('Çıkış yap','logout()')+'</div>')
@@ -1519,7 +1575,7 @@ function loginScreen(){
  $('header').innerHTML='<div class=brand><div class=logo></div>Karam<b>Date</b></div>'
  $('nav').innerHTML=''
  if(inviteStart())return
- m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.5.13</div><h1>'+(invite?'Davetin hazır ♥':'İki kalp,<br>bir takvim.')+'</h1></section><form class="card stack" onsubmit="authenticate(event)">'+transferButton()+'<label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button>'+(invite?btn('Davetten vazgeç','forgetLink()'):installed()?btn('Daveti yapıştır','pasteInvite()','soft'):'')+'<small id=authInfo role=status>'+(invite?'Eşleşmek için giriş yap veya hesap oluştur.':'')+'</small></form></div>'
+ m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.5.14</div><h1>'+(invite?'Davetin hazır ♥':'İki kalp,<br>bir takvim.')+'</h1></section><form class="card stack" onsubmit="authenticate(event)">'+transferButton()+'<label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button>'+(invite?btn('Davetten vazgeç','forgetLink()'):installed()?btn('Daveti yapıştır','pasteInvite()','soft'):'')+'<small id=authInfo role=status>'+(invite?'Eşleşmek için giriş yap veya hesap oluştur.':'')+'</small></form></div>'
 }
 async function authenticate(ev){
  ev.preventDefault()
