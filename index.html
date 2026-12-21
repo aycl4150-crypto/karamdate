@@ -385,7 +385,7 @@ main .journal{height:100%;gap:1.2cqh}
 .pinHeart svg{width:17px;height:17px;filter:drop-shadow(0 2px 3px #c2234826)}
 @media(prefers-reduced-motion:reduce){.journal .axis .rail,.journal .axis .rail button{transition:none}}
 
-/* Alpha 0.4.9: bounded text and consistent album proportions */
+/* Alpha 0.4.10: bounded text and consistent album proportions */
 main .journal{height:calc(100% - 8px)}
 .journal .duet section{min-height:clamp(114px,22cqh,180px)}
 .dayInfo .row{min-width:0;gap:8px}
@@ -427,6 +427,25 @@ main .journal{height:calc(100% - 8px)}
 .coatGrid i{display:block;width:52px;height:29px;border-radius:20px;margin:0 auto 7px;box-shadow:inset 0 0 0 1px #462d2717}
 .coatGrid [aria-pressed=true]{border-color:#b52150;background:#fff0f4;color:#ac234b}
 .coatGrid [aria-pressed=true]:after{content:"✓";position:absolute;top:6px;right:8px}
+header .premiumBadge{border-radius:24px;padding:4px 12px;min-height:37px;display:grid;place-content:center;background:linear-gradient(115deg,#c62956,#a91640);color:white;line-height:1.15;white-space:nowrap;box-shadow:0 3px 8px #a9164018}
+.premiumBadge strong{font-size:13px;letter-spacing:-.24px}.premiumBadge small{font-size:10px;font-weight:500;color:#fff4f7;margin-top:1px}
+header:has(.premiumBadge) .row{gap:7px;flex-shrink:0}
+@media(max-width:370px){header:has(.premiumBadge){padding-inline:10px;gap:3px}header:has(.premiumBadge) .brand{gap:5px;font-size:18px}header .premiumBadge{padding-inline:8px}.premiumBadge strong{font-size:12px}header:has(.premiumBadge) .logo{width:28px;height:28px}header:has(.premiumBadge) .row{gap:4px}}
+@media(max-width:335px){header:has(.premiumBadge) .brand{font-size:16px}header:has(.premiumBadge) .avatar{width:32px;height:32px;min-height:32px}.premiumBadge strong{font-size:11px}}
+.journal .albumFoot{display:flex;align-items:center;justify-content:space-between}
+.albumFoot .newMemory{background:#ffedf1;color:#ab1f45;font-size:13px;min-height:32px;padding:5px 10px}
+.offer{display:grid;gap:13px;text-align:center;margin-top:12px}
+.offer p{font-size:14px;margin:0;color:#6b4351}
+.offer table{width:100%;font-size:clamp(12px,3.55vw,15px);border-collapse:collapse}
+.offer :is(td,th){padding:12px 4px;border-bottom:1px solid #f1e4e6;text-align:center}
+.offer :is(td,th):first-child{text-align:left}
+.offer :is(td,th):last-child{background:#fff0f3;color:#b21947;font-weight:700}
+.offer .purchase,.actions .refill{display:grid;place-content:center;gap:2px;line-height:1.2}
+.offer .purchase strong{font-size:17px}.offer .purchase span{font-size:14px;font-weight:500}
+.offer small{font-size:12px;color:#7a5862}
+.care .actions .refill{padding:3px 5px}
+.refill strong{font-size:16px;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.care .refill small{font-size:10px;color:inherit;font-weight:500}
 </style><button hidden id=connection onclick="refreshDate()"></button><header></header><main><section class=card>KaramDate · Bu önizleme açılmıyorsa mobil bağlantıyı kullan.</section></main><nav></nav><dialog></dialog><div hidden id=toast></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
@@ -568,7 +587,7 @@ function badge(n){
 }
 function settings(){
  const u=s.users[i]
- popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.4.9</small></div></div><div class=pad>'+
+ popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.4.10</small></div></div><div class=pad>'+
  btn('Profili düzenle','editIdentity()','primary')+
  (pair()?btn(s.plus?'Premium · Deneme':'Free · Premium’u dene','premium()','soft')+btn('Tanışma tarihini düzenle','meet()','soft'):btn('Davet kodunu yenile','rotateCode()','soft'))+
  btn('Hesap ve güvenlik','accountPanel()','soft')+btn('Çıkış yap','logout()')+'</div>')
@@ -694,7 +713,7 @@ const base=location.origin+location.pathname,files=new Map()
 function loginScreen(){
  $('header').innerHTML='<div class=brand><div class=logo></div>Karam<b>Date</b></div>'
  $('nav').innerHTML=''
- m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.4.9</div><h1>İki kalp,<br>bir takvim.</h1></section><form class="card stack" onsubmit="authenticate(event)"><label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button><small id=authInfo role=status></small></form></div>'
+ m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.4.10</div><h1>İki kalp,<br>bir takvim.</h1></section><form class="card stack" onsubmit="authenticate(event)"><label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button><small id=authInfo role=status></small></form></div>'
 }
 async function authenticate(ev){
  ev.preventDefault()
@@ -745,7 +764,7 @@ async function api(a,rev=version){
  const data=result,error=false
  if(error||!data)throw Error('Sunucuya bağlanılamadı. Kurulumu ve oturumu kontrol et.')
  if(data.error)throw Error(data.error)
- if(data.api!==48)throw Error('Supabase karamdate fonksiyonunu 0.4.9 sürümüne güncelle.')
+ if(data.api!==48)throw Error('Supabase karamdate fonksiyonunu 0.4.10 sürümüne güncelle.')
  return data
 }
 async function hydrate(z){
@@ -910,7 +929,7 @@ function render(){
  if(tab!==0||!pair()||!s.met)stopReel()
  clearInterval(autoPic);
  stopPet()
- $('header').innerHTML='<div class=brand><div class=logo></div><span>Karam<b>Date</b></span></div><div class=row>'+(local?btn(temporary?'Geçici demo':'Yerel demo',s.users.length?'settings()':'resetDemo(true)','demo'):'')+(s.users.length?btn(badge(i),'settings()','avatar'):'')+'</div>'
+ $('header').innerHTML='<div class=brand><div class=logo></div><span>Karam<b>Date</b></span></div><div class=row>'+(local?btn(temporary?'Geçici demo':'Yerel demo',s.users.length?'settings()':'resetDemo(true)','demo'):'')+(pair()&&s.met?premiumBadge():'')+(s.users.length?btn(badge(i),'settings()','avatar'):'')+'</div>'
  $('nav').innerHTML=''
  let hero=(tag,h,t)=>'<section class=hero><div><div class=tag>'+tag+'</div><h1>'+h+'</h1><p>'+t+'</p></div></section>'
  if(!pair()||!s.met){
@@ -939,7 +958,7 @@ function memoryView(mem,top){
  album=mem
  if(!mem.length){m.innerHTML=top+'<div class="card paper"><h2>İlk anınız</h2><p>Birlikte geçirdiğiniz bir günü ekleyin.</p></div>';return}
  let ix=mem.findIndex(x=>x.id===selectedMemory);if(ix<0)ix=mem.length-1
- $('header').innerHTML='<div class=brand><div class=logo></div><span>Anılar</span></div><div class=row>'+btn('＋ Anı ekle','edit()','leafAdd')+'<button class=avatar aria-label="Profil ve ayarlar" onclick="settings()">'+badge(i)+'</button></div>'
+ $('header').innerHTML='<div class=brand><div class=logo></div><span>Anılar</span></div><div class=row>'+premiumBadge()+'<button class=avatar aria-label="Profil ve ayarlar" onclick="settings()">'+badge(i)+'</button></div>'
  m.innerHTML='<section class=journal><div class="row cap"><small>'+fmt(s.met,{dateStyle:'long'})+' tarihinden beri</small><b>'+mem.length+' anı</b></div><div class=axis><span class=pinHeart aria-hidden=true><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22C9 19 1 14 1 8 1 1 9 0 12 5 15 0 23 1 23 8 23 14 15 19 12 22Z"/></svg></span><div class=rail role=group aria-label="Buluşma tarihleri">'+mem.map((x,k)=>btn('<span>'+fmt(x.day,{day:'numeric',month:'short'})+'</span><i></i><small>'+x.day.slice(0,4)+'</small>','moveMemory('+k+')')).join('')+'</div></div><div id=entry></div></section>'
  if(!m.querySelector)return
  bindDates();moveMemory(ix,true)
@@ -993,7 +1012,7 @@ function showMemory(k){
  <button class=arrow aria-label="Sonraki anı" onclick="moveMemory(${k+1})">${symbol('M9 5l7 7-7 7')}</button>
  </div></article>
  ${leafNotes(x)}
- <button class=openLeaf onclick="detail(${x.id})"><span>${pad(k+1)} / ${pad(album.length)}</span> Anıyı aç ${symbol('M9 5l7 7-7 7')}</button>`
+ <div class=albumFoot><button class=openLeaf onclick="detail(${x.id})"><span>${pad(k+1)} / ${pad(album.length)}</span> Anıyı aç ${symbol('M9 5l7 7-7 7')}</button><button type=button class=newMemory onclick="edit()">＋ Anı ekle</button></div>`
  requestAnimationFrame(()=>{document.querySelectorAll('.journal .words').forEach(b=>{const t=b.firstElementChild,more=b.nextElementSibling;if(more?.classList.contains('moreNote'))more.hidden=t.scrollHeight<=t.clientHeight+1})})
  const arrows=$('#entry').querySelectorAll('.arrow');arrows[0].disabled=!k;arrows[1].disabled=k===album.length-1
  if(!count)return
@@ -1618,7 +1637,7 @@ function rabbit(){
  <section class="care card"><div class=row><h2>${phase} <small>· Seviye ${level+1}</small></h2><b class=score>${b.xp} ${level<4?'/ '+(level+1)*50:''} XP</b></div>
  <div role=progressbar aria-label="Gelişim" aria-valuenow="${pct}" class=meter><div style="width:${pct}%"></div></div>
  <div class=portions>${b.used.map((v,k)=>'<div><b>'+displayName(k)+'</b><span>'+v+' havuç</span></div>').join('')}</div>
- <div class=actions>${left?btn('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 21Q4 12 10 8C14 5 19 11 16 14Q11 20 3 21ZM14 8L14 3L17 6L22 2L19 8L22 10L16 10M7 12L10 14M11 17L9 16"/></svg> Besle · '+left+' kaldı',"send({type:'feed'})",'primary'):btn('08.00’de yenilenir','careInfo()','soft')}${btn('Mağaza','boutique()','soft')}</div>
+ <div class=actions>${left?btn('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 21Q4 12 10 8C14 5 19 11 16 14Q11 20 3 21ZM14 8L14 3L17 6L22 2L19 8L22 10L16 10M7 12L10 14M11 17L9 16"/></svg> Besle · '+left+' kaldı',"send({type:'feed'})",'primary'):btn('<strong id=carrotClock>'+carrotTime()+'</strong><small>Yenilenmesine kalan</small>','careInfo()','soft refill')}${btn('Mağaza','boutique()','soft')}</div>
  ${btn('Beslenme ve gelişim  ›','careInfo()','info')}</section></div>`
  rabbitScene()
 }
@@ -1673,9 +1692,36 @@ function chooseItem(){
  tryOn(sku,tint,true)
 }
 function commitOutfit(){send({type:'wear',item:sku,color:tint})}
-function premium(){
- popup('KaramDate Premium','<div class=pad><p>İkiniz için tek deneme. Ücret alınmaz.</p><table><tr><th>Günlük</th><th>Free</th><th>Premium</th></tr><tr><td>Gönderim</td><td>10</td><td>Sınırsız</td></tr><tr><td>Havuç</td><td>3</td><td>5</td></tr><tr><td>Not uzunluğu</td><td>1.000</td><td>5.000</td></tr></table>'+btn(s.plus?'Free sürümüne dön':'Premium’u dene',"send({type:'plus'})",'primary')+'</div>')
+const premiumPrice='49,90 ₺'
+function premiumBadge(){
+ return '<button class="premiumBadge" type=button onclick="premium()"><strong>Premium '+premiumPrice+'</strong><small>Detayları gör</small></button>'
 }
+function premium(){
+ popup('KaramDate Premium',`<section class=offer>
+ <p>Tek üyelikle ikiniz de Premium olursunuz.</p>
+ <table aria-label="Kişi başına kullanım hakları">
+ <thead><tr><th>Kişi başına</th><th>Free</th><th>Premium</th></tr></thead>
+ <tbody><tr><td>Günlük gönderim</td><td>10</td><td>Sınırsız</td></tr>
+ <tr><td>Günlük havuç</td><td>3</td><td>5</td></tr>
+ <tr><td>Not başına karakter</td><td>1.000</td><td>5.000</td></tr></tbody></table>
+ <button type=button class="primary purchase" onclick="msg('Satın alma henüz açılmadı. Ücret alınmadı.')"><strong>Hemen Al – ${premiumPrice}</strong><span>Tek paket, ikiniz için de geçerli.</span></button>
+ <small>Aylık örnek fiyat · Satın alma henüz açık değil.</small>
+ ${btn(s.plus?'Denemeyi bitir ve Free’ye dön':'İkiniz için ücretsiz dene',"send({type:'plus'})",'soft')}
+ </section>`)
+}
+function carrotTime(t=Date.now()){
+ const left=86400000-((t-18000000)%86400000)
+ const sec=Math.ceil(left/1000)
+ return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(x=>String(x).padStart(2,'0')).join(':')
+}
+function tickCarrots(){
+ if(tab!==3||!s.pet||document.hidden)return
+ if(s.pet.cycle!==clock().cycle){if(!dlg.open&&pair()&&s.met)render();return}
+ const el=$('#carrotClock')
+ if(el)el.textContent=carrotTime()
+}
+setInterval(tickCarrots,1000)
+document.addEventListener('visibilitychange',tickCarrots)
 function alertMail(){
  let unseen=(s.letters||[]).filter(l=>l.by!==i&&!l.read).length
  if(unseen)msg(displayName(1-i)+' sana '+unseen+' not bıraktı 💌')
