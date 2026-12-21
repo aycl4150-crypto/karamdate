@@ -39,7 +39,7 @@
   away=true;dispose();clearTimeout(guard)
   theme.content='#fff9f9'
   layer.classList.add('kdAway')
-  setTimeout(()=>layer.remove(),reduced?0:385)
+  setTimeout(()=>{layer.remove();window.dispatchEvent(new Event('kd-intro-end'))},reduced?0:385)
  }
  function finish(){
   if(done||away)return
@@ -506,7 +506,7 @@ main .journal{height:100%;gap:1.2cqh}
 .pinHeart svg{width:17px;height:17px;filter:drop-shadow(0 2px 3px #c2234826)}
 @media(prefers-reduced-motion:reduce){.journal .axis .rail,.journal .axis .rail button{transition:none}}
 
-/* Alpha 0.5.11: bounded text and consistent album proportions */
+/* Alpha 0.5.12: bounded text and consistent album proportions */
 main .journal{height:calc(100% - 8px)}
 .journal .duet section{min-height:clamp(114px,22cqh,180px)}
 .dayInfo .row{min-width:0;gap:8px}
@@ -648,6 +648,16 @@ dialog.kdWrap button{min-width:44px;height:44px;color:#fff;border:1px solid #fff
 dialog:has(.kwSettings){overflow-y:auto;touch-action:pan-y}
 button.kwEntry{width:100%;background:linear-gradient(112deg,#251134,#a91159 70%,#ed4852);color:#fff;font-weight:750}
 #kwLoad{display:grid;text-align:center;gap:14px;padding:18px 4px}#kwLoad progress{width:100%;accent-color:#c51c54}#kwLoad p{margin:0;color:#79445c}dialog:has(#kwLoad){overflow:auto;touch-action:pan-y}
+dialog.kdNotify[open]{position:fixed;inset:0;margin:auto;padding:26px 23px 14px;width:min(354px,89vw);max-height:calc(var(--vh,100dvh) - 42px);height:fit-content;overflow-y:auto;touch-action:pan-y;border:1px solid #fff;border-radius:30px;background:linear-gradient(165deg,#fff5f6,#fff 52%);text-align:center;box-shadow:0 24px 78px #310c2440;color:#321b29;animation:kdUp .26s ease-out}
+dialog.kdNotify[open]::backdrop{display:block!important;background:#240f214d;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.kdNotify section{background:transparent;padding:0;border:0;box-shadow:none}
+.kdNotify .kdBell{margin:0 auto 17px;display:grid;place-items:center;width:72px;height:72px;border-radius:26px;background:linear-gradient(135deg,#fc707e,#bf1748);box-shadow:0 9px 26px #cc1b482e;color:white}
+.kdNotify h2{font-size:23px;line-height:1.16;letter-spacing:-.85px;margin:0}
+.kdNotify #pushCheck{font-size:15px;font-weight:450;line-height:1.48;color:#715461;margin:12px auto 21px;overflow-wrap:anywhere}
+.kdNotify button{display:block;width:100%;min-height:47px;border-radius:18px;font-size:16px}
+.kdNotify .later{background:none;color:#806671;font-size:15px;margin-top:3px}
+@keyframes kdUp{from{opacity:0;transform:translateY(10px) scale(.97)}}
+@media(prefers-reduced-motion:reduce){dialog.kdNotify[open]{animation:none}}
 </style><button hidden id=connection onclick="refreshDate()"></button><header></header><main><section class=card>KaramDate · Bu önizleme açılmıyorsa mobil bağlantıyı kullan.</section></main><nav></nav><dialog></dialog><div hidden id=toast></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
@@ -1191,7 +1201,7 @@ function kwSettings(){
 }
 function settings(){
  const u=s.users[i]
- popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.5.11</small></div></div><div class=pad>'+
+ popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.5.12</small></div></div><div class=pad>'+
  btn('Profili düzenle','editIdentity()','primary')+
  (pair()?btn(s.plus?'Premium · Deneme':'Free · Premium’u dene','premium()','soft')+btn('Tanışma tarihini düzenle','meet()','soft'):btn('Davet bağlantısını yenile','rotateCode()','soft'))+
  (iosBrowser()?btn('Ana ekrana ekle','homeGuide()','soft'):'')+btn('Bildirimler','pushPanel()','soft')+btn('Satın almalar','billing()','soft')+btn('Ayarlar','kwSettings()','soft')+btn('Çıkış yap','logout()')+'</div>')
@@ -1319,7 +1329,7 @@ function loginScreen(){
  $('header').innerHTML='<div class=brand><div class=logo></div>Karam<b>Date</b></div>'
  $('nav').innerHTML=''
  if(inviteStart())return
- m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.5.11</div><h1>'+(invite?'Davetin hazır ♥':'İki kalp,<br>bir takvim.')+'</h1></section><form class="card stack" onsubmit="authenticate(event)">'+transferButton()+'<label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button>'+(invite?btn('Davetten vazgeç','forgetLink()'):installed()?btn('Daveti yapıştır','pasteInvite()','soft'):'')+'<small id=authInfo role=status>'+(invite?'Eşleşmek için giriş yap veya hesap oluştur.':'')+'</small></form></div>'
+ m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.5.12</div><h1>'+(invite?'Davetin hazır ♥':'İki kalp,<br>bir takvim.')+'</h1></section><form class="card stack" onsubmit="authenticate(event)">'+transferButton()+'<label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button>'+(invite?btn('Davetten vazgeç','forgetLink()'):installed()?btn('Daveti yapıştır','pasteInvite()','soft'):'')+'<small id=authInfo role=status>'+(invite?'Eşleşmek için giriş yap veya hesap oluştur.':'')+'</small></form></div>'
 }
 async function authenticate(ev){
  ev.preventDefault()
@@ -1747,6 +1757,7 @@ function bindDates(){
  }
 }
 function render(){
+ kdSchedule()
  if(tab!==0||!pair()||!s.met)stopReel()
  clearInterval(autoPic);
  stopPet()
@@ -2101,6 +2112,89 @@ async function planned(){
 }
 async function cancelPlanned(id){try{await api({type:'cancelLater',id});planned()}catch(e){msg(e.message)}}
 const prefNames={notes:'Notlar ve çizimler',plans:'Planlar ve hatırlatmalar',memory:'Günün anısı',pet:'Tavşan bakımı',special:'Doğum günü ve yıl dönümü'}
+let kdAskDue=true,kdAskTimer,kdAsking=false,kdPushBusy=false,kdVisit=0
+function kdSchedule(){
+ if(!kdAskDue||kdAsking||kdPushBusy||document.hidden)return
+ clearTimeout(kdAskTimer);kdAskTimer=setTimeout(kdCheck,350)
+}
+function kdEligible(){
+ return ready&&account&&s.users?.[i]&&!local&&!document.hidden&&!document.documentElement.hasAttribute('data-block')&&!dlg.open&&!writing&&!$('#kdSplash')&&!$('#bootText')&&!kdPushBusy
+}
+async function kdPermissionMode(){
+ if(iosBrowser())return 'install'
+ if(!navigator.serviceWorker||!window.PushManager||!window.Notification)return 'unsupported'
+ if(Notification.permission==='denied')return 'blocked'
+ if(Notification.permission!=='granted')return 'ask'
+ const reg=await navigator.serviceWorker.getRegistration('./')
+ const sub=await reg?.pushManager?.getSubscription()
+ if(!sub)return 'connect'
+ const state=await api({type:'pushStatus',sub:sub.toJSON()})
+ if(state.registered===false||state.registered===true&&state.prefs?.length===0)return 'connect'
+ return 'active'
+}
+async function kdCheck(){
+ if(!kdAskDue||kdAsking||!kdEligible())return
+ const visit=kdVisit,owner=account
+ kdAsking=true
+ try{
+  const mode=await kdPermissionMode()
+  if(visit!==kdVisit||account!==owner||!kdAskDue||!kdEligible())return
+  kdAskDue=false
+  if(mode!=='active')kdPrompt(mode)
+ }catch{if(visit===kdVisit)kdAskDue=false}
+ finally{kdAsking=false;if(kdAskDue&&kdEligible())kdSchedule()}
+}
+function kdPrompt(mode){
+ const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
+ const settings=ios?'Ayarlar → Bildirimler → KaramDate yolunu izle ve “Bildirimlere İzin Ver”i aç. Ardından buraya dön.':'Tarayıcının site ayarlarından KaramDate için bildirimlere izin verip buraya dön.'
+ const modes={
+  ask:['Bildirimlerin kapalı','Partnerin sana bir not bıraktığında veya yeni bir plan önerdiğinde hemen haberin olsun.','Bildirimleri aç'],
+  connect:['Bildirimlerin kapalı','Bu cihazda yeni notlardan ve planlardan haberdar olmak ister misin?','Bildirimleri aç'],
+  blocked:['Bildirim izni kapalı',settings,'İzni kontrol et'],
+  install:['Bir not geldiğinde haberin olsun','iPhone’da bildirim almak için KaramDate’i ana ekranındaki simgeden aç. Henüz eklemediysen nasıl yapacağını gösterelim.','Nasıl eklerim?'],
+  unsupported:['Bildirimler kullanılamıyor','Bu tarayıcı bildirimleri desteklemiyor. KaramDate’i güncel bir tarayıcıdan açmayı dene.','Anladım']
+ }
+ const [title,body,label]=modes[mode]
+ document.body.append($('#toast'))
+ dlg.className='kdNotify'
+ dlg.innerHTML='<section aria-labelledby="kdNotifyTitle"><div class="kdBell"><svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M8 27c6-7-2-20 12-20s6 13 12 20q1 3-2 3H10q-3 0-2-3ZM16 34q4 5 8 0M20 4v3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path fill="currentColor" d="M20 24c-13-8-3-13 0-8 3-5 13 0 0 8"/></svg></div><h2 id="kdNotifyTitle">'+title+'</h2><p id="pushCheck" role="status">'+body+'</p><button type="button" class="primary">'+label+'</button>'+(mode==='unsupported'?'':'<button type="button" class="later">Şimdilik değil</button>')+'</section>'
+ dlg.setAttribute('aria-labelledby','kdNotifyTitle')
+ const yes=dlg.querySelector('.primary'),later=dlg.querySelector('.later')
+ if(later)later.onclick=()=>dlg.close()
+ yes.onclick=()=>{
+  if(mode==='unsupported')return dlg.close()
+  if(mode==='install'){dlg.removeAttribute('aria-labelledby');return homeGuide()}
+  if(Notification.permission==='denied'){
+   if(mode==='blocked')$('#pushCheck').textContent='İzin hâlâ kapalı. '+settings
+   else kdPrompt('blocked')
+   return
+  }
+  setPush(false,true)
+ }
+ if(!dlg.open)dlg.showModal()
+ yes.focus({preventScroll:true})
+}
+dlg.addEventListener('close',()=>{
+ if(!dlg.open){dlg.classList.remove('kdNotify');dlg.removeAttribute('aria-labelledby')}
+ kdSchedule()
+})
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){if(!kdPushBusy&&!dlg.classList.contains('kdNotify')){kdVisit++;kdAskDue=true}}
+ else kdSchedule()
+})
+window.addEventListener('pageshow',kdSchedule)
+window.addEventListener('online',kdSchedule)
+window.addEventListener('resize',kdSchedule)
+window.addEventListener('kd-intro-end',kdSchedule)
+function kdSavedTypes(){
+ try{
+  const saved=JSON.parse(localStorage.getItem('prefs'+account)||'null')
+  const prefs=Object.keys(prefNames).filter(k=>Array.isArray(saved)&&saved.includes(k))
+  if(prefs.length)return prefs
+ }catch{}
+ return Object.keys(prefNames)
+}
+
 async function inspectPush(){
  const el=$('#pushCheck')
  if(!el)return
@@ -2120,18 +2214,32 @@ async function inspectPush(){
  }catch{el.textContent='Cihaz kaydı kontrol edilemedi. Bağlantını ve sunucu güncellemesini kontrol et.'}
 }
 function pushPanel(){
+ kdAskDue=false
  const prefs=JSON.parse(localStorage.getItem('prefs'+account)||'null')||Object.keys(prefNames)
  popup('Bildirimler','<div class=pad>'+Object.entries(prefNames).map(([k,t])=>'<label class=row>'+t+'<input style="width:22px;min-height:22px" class=pushChoice onchange="document.getElementById(\'pushCheck\').dataset.changed=\'yes\'" type=checkbox value="'+k+'" '+(prefs.includes(k)?'checked':'')+'></label>').join('')+'<small id=pushCheck role=status>Cihaz kaydı kontrol ediliyor…</small>'+btn('Bu cihazda etkinleştir / güncelle','setPush(false)','primary')+btn('Bu cihazda kapat','setPush(true)','soft')+'</div>')
  inspectPush()
 }
-async function setPush(off){
+async function setPush(off,quick=false){
+ if(kdPushBusy)return
+ kdPushBusy=true;kdAskDue=false
+ const panel=$('#pushCheck'),owner=account
+ const buttons=quick?Array.from(dlg.querySelectorAll('button')):[]
+ const here=()=>panel?.isConnected&&dlg.open&&owner===account
  try{
+ buttons.forEach(b=>b.disabled=true)
  if(!off&&/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!window.matchMedia('(display-mode: standalone)').matches)throw Error('Safari’den ana ekrana ekle, sonra KaramDate simgesinden aç.')
  if(!('serviceWorker' in navigator)||!window.PushManager||!window.Notification)throw Error('Ana ekran uygulamasından tekrar dene.')
- const prefs=Array.from(dlg.querySelectorAll('.pushChoice:checked'),x=>x.value)
+ const prefs=quick?kdSavedTypes():Array.from(dlg.querySelectorAll('.pushChoice:checked'),x=>x.value)
  if(!off&&!prefs.length)throw Error('Bir bildirim türü seç.')
  if(!off&&Notification.permission==='denied')throw Error('Ayarlar → Bildirimler → KaramDate bölümünden izin ver.')
- if(!off&&await Notification.requestPermission()!=='granted')throw Error('Bildirim izni gerekli.')
+ if(!off&&Notification.permission!=='granted'){
+ const permission=await Notification.requestPermission()
+ if(permission!=='granted'){
+  if(quick&&here()){if(permission==='denied')kdPrompt('blocked');else dlg.close();return}
+  throw Error('Bildirim izni gerekli.')
+ }
+ }
+ if(quick&&here())panel.textContent='Bu cihaz için bildirimler açılıyor…'
  await navigator.serviceWorker.register('./sw.js')
  const reg=await navigator.serviceWorker.ready
  let sub=await reg.pushManager.getSubscription()
@@ -2145,15 +2253,24 @@ async function setPush(off){
  }
  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes})
  }
+ if(account!==owner||!ready)return
  const result=sub?await api({type:'push',sub:sub.toJSON(),prefs,off}):null
  if(off&&sub)await sub.unsubscribe()
- localStorage.setItem('prefs'+account,JSON.stringify(off?[]:prefs))
+ try{localStorage.setItem('prefs'+account,JSON.stringify(off?[]:prefs))}catch{}
+ if(!here())return
+ if(quick){
+  if(!result?.ok||['failed','skipped'].includes(result.pushState))throw Error('Bildirim kaydı doğrulanamadı. Tekrar dene.')
+  dlg.close();msg('Bildirimlerin açık ♥');return
+ }
  if(off){dlg.close();msg('Bildirimler kapalı.');return}
  const state=result?.pushState
  if(state==='sent'){dlg.close();msg(prefs.includes('notes')?'Test bildirimi gönderildi. Not bildirimleri açık.':'Test gönderildi. Not bildirimleri kapalı.');return}
  const hint=$('#pushCheck')
  if(hint)hint.textContent=({queued:'Test bildirimi sırada.',notice:'Gönderim gecikti. Yeniden denenecek.',failed:'Gönderilemedi. Bildirimleri kapatıp yeniden aç.',skipped:'Cihaz kaydı bulunamadı. Tekrar etkinleştir.'})[state]||'Test sonucu doğrulanamadı. Sunucu sürümünü kontrol et.'
- }catch(e){msg(e.message)}
+ }catch(e){
+ if(quick&&here()){panel.textContent=e.message;buttons[0].textContent='Tekrar dene'}
+ else if(!quick)msg(e.message)
+ }finally{kdPushBusy=false;buttons.forEach(b=>b.disabled=false)}
 }
 let demoPending=false
 async function order(sku){
