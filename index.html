@@ -812,7 +812,7 @@ function badge(n){
  return u?.avatar?'<img src="'+u.avatar+'" alt="Profil fotoğrafı" class=portrait>':esc(Array.from(u?.name||'')[0]?.toLocaleUpperCase('tr'))
 }
 // Optional Maps JavaScript API + Places API (New). Use a website-restricted browser key.
-const KW_MAPS_KEY='AIzaSyBQkuQli4-QGIlqTFxUf-WRupNsmlVRWIk'
+const KW_MAPS_KEY=''
 const kwPlaceKey=label=>label.trim().replace(/\s+/g,' ').toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('ı','i').replace(/[^a-z0-9]+/g,' ').trim()||label
 function kwAllowed(){try{return !!KW_MAPS_KEY&&localStorage.getItem('kwMaps'+account)==='yes'}catch{return false}}
 function kwOpt(on){try{localStorage.setItem('kwMaps'+account,on?'yes':'no')}catch{msg('Tercih kaydedilemedi')}}
