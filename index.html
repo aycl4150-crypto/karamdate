@@ -1,4 +1,4 @@
-<!doctype html><html lang=tr><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>KaramDate</title><link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png"><link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png"><meta name="apple-mobile-web-app-title" content="KaramDate"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.webmanifest">
+<!doctype html><html lang=tr><meta charset=utf-8><meta name="referrer" content="no-referrer"><meta name=viewport content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>KaramDate</title><link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png"><link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png"><meta name="apple-mobile-web-app-title" content="KaramDate"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.webmanifest">
 <link rel="preload" href="./kd-logo.webp" as="image">
 <meta name="theme-color" content="#000000"><style>
 #kdSplash{position:fixed;inset:0;width:100vw;height:100dvh;z-index:2147483600;display:grid;place-items:center;background:black;overflow:hidden;isolation:isolate;transition:opacity .38s ease-in-out}
@@ -50,7 +50,7 @@
  }
  window.kdLoaded=()=>{ready=true;if(done)hide()}
  guard=setTimeout(hide,13000)
- if(reduced||location.hash.includes('type=recovery')||new URLSearchParams(location.search).has('recover')){finish();return}
+ if(reduced||/^#(invite=|[a-f0-9]{32}-)/.test(location.hash)||new URLSearchParams(location.search).has('invite')||location.hash.includes('type=recovery')||new URLSearchParams(location.search).has('recover')){finish();return}
  const ctx=canvas.getContext('2d',{alpha:false})
  if(!ctx){finish();return}
  async function decode(n,blob){
@@ -506,7 +506,7 @@ main .journal{height:100%;gap:1.2cqh}
 .pinHeart svg{width:17px;height:17px;filter:drop-shadow(0 2px 3px #c2234826)}
 @media(prefers-reduced-motion:reduce){.journal .axis .rail,.journal .axis .rail button{transition:none}}
 
-/* Alpha 0.5.5: bounded text and consistent album proportions */
+/* Alpha 0.5.7: bounded text and consistent album proportions */
 main .journal{height:calc(100% - 8px)}
 .journal .duet section{min-height:clamp(114px,22cqh,180px)}
 .dayInfo .row{min-width:0;gap:8px}
@@ -538,7 +538,7 @@ main .journal{height:calc(100% - 8px)}
 #connection:not([hidden]){position:fixed;left:50%;transform:translateX(-50%);bottom:calc(68px + env(safe-area-inset-bottom));width:max-content;max-width:92vw;background:#6c2942;color:white;font-size:12px;padding:8px 13px;border-radius:18px;z-index:90}
 #faceInput[hidden]{display:none!important}
 #authInfo{overflow-wrap:anywhere}
-@media(max-height:650px){main:has(#authInfo) .welcome{gap:6px}main:has(#authInfo) .hero{padding:9px 14px}main:has(#authInfo) .hero h1{font-size:20px;margin:0}main:has(#authInfo) .card{padding:11px;gap:6px}main:has(#authInfo) button{padding:5px;min-height:33px}}
+@media(max-height:650px){main:has(#authInfo) .welcome{gap:6px}main:has(#authInfo) .hero{display:none}main:has(#authInfo) .hero{padding:9px 14px}main:has(#authInfo) .hero h1{font-size:20px;margin:0}main:has(#authInfo) .card{padding:11px;gap:6px}main:has(#authInfo) button{padding:5px;min-height:33px}}
 #world .mood{line-height:1.35;font-family:inherit}
 #world .coatBtn{pointer-events:auto;left:auto;right:14px;min-height:0;box-shadow:inset 0 1px 3px #ffffff38,0 1px 5px #2719082e;z-index:3}
 .coatBtn span{visibility:hidden}.coatBtn:active{transform:scale(.94)}
@@ -601,6 +601,37 @@ dialog.meetingSheet.usingKeys{position:fixed;inset:calc(var(--top) + 6px) 0 auto
 dialog.meetingSheet textarea{overflow-y:auto;touch-action:pan-y}
 dialog.meetingSheet #eventForm{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
 dialog.meetingSheet.usingKeys #eventForm{gap:6px}
+main:has(#authInfo) .hero{min-height:0;padding:15px}
+main:has(#authInfo) .card{gap:8px}
+main:has(#authInfo) button{padding-block:7px}
+main:has(.welcome){overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+.welcome h2{overflow-wrap:anywhere}
+main>.kdJoin{display:flex;align-items:center;min-height:100%;padding:10px 0}
+.kdGreeting{width:100%;text-align:center;background:radial-gradient(ellipse at 50% 0,#ffe3eb,transparent 52%),white;padding:clamp(14px,4.5vw,24px);margin:auto}
+.kdGreeting .logo{width:70px;height:70px;margin:4px auto 16px;border-radius:18px}
+.kdGreeting strong{font-size:11px;letter-spacing:2px;color:#be2652}
+.kdGreeting h1{font-size:clamp(23px,6.8vw,30px);line-height:1.12;letter-spacing:-.8px;overflow-wrap:anywhere;margin:10px 0}
+.kdGreeting p,.kdSteps p{color:#755663;line-height:1.44;margin:10px 0 14px}
+.kdTip{font-size:14px;padding:13px;border-radius:16px;background:#fff2f4;color:#6c3449;margin:15px 0}
+.kdGreeting button,.kdSteps button{width:100%;margin-top:8px}
+dialog.kdInstall{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:18px;max-height:calc(var(--vh,100dvh) - 44px)}
+.kdSteps p{font-size:14px}
+.kdStep{display:grid;align-items:center;grid-template-columns:26px minmax(0,1fr) 35px;gap:10px;border-top:1px solid #f5e2e7;padding:14px 0}
+.kdStep small{display:block;font-size:13px;color:#775967;margin-top:3px;line-height:1.35}
+.kdStep b{font-size:15px}
+.kdMark,.kdNo{display:grid;place-items:center;color:#c32955}
+.kdNo{background:#fde5ec;font-size:13px;font-weight:700;border-radius:100%;height:26px}
+.kdMark .logo{width:32px;height:32px;border-radius:8px}
+.kdSwitch{width:32px;height:19px;background:#26b96f;border-radius:14px;padding:2px}
+.kdSwitch:after{content:"";display:block;background:white;border-radius:50%;width:15px;height:15px;margin-left:auto}
+.kdPlus{border:1.7px solid;border-radius:6px;font-size:19px;line-height:21px;width:23px;text-align:center}
+@media(prefers-reduced-motion:no-preference){
+.kdArrow{animation:kdShareUp 1.25s ease-in-out infinite}
+.kdStep{animation:kdEnter .38s ease-out backwards}
+.kdStep:nth-child(3){animation-delay:.08s}.kdStep:nth-child(4){animation-delay:.16s}.kdStep:nth-child(5){animation-delay:.24s}
+@keyframes kdShareUp{50%{transform:translateY(-1.8px)}}
+@keyframes kdEnter{from{opacity:0;transform:translateY(6px)}}
+}
 </style><button hidden id=connection onclick="refreshDate()"></button><header></header><main><section class=card>KaramDate · Bu önizleme açılmıyorsa mobil bağlantıyı kullan.</section></main><nav></nav><dialog></dialog><div hidden id=toast></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
@@ -728,7 +759,7 @@ function change(s,i,a,d){
 }
 
 const $=x=>document.querySelector(x),dlg=$('dialog'),m=$('main'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),local=false,now=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Istanbul'}),fmt=(d,o={day:'numeric',month:'long'})=>new Date(d+'T12:00:00').toLocaleDateString('tr-TR',o),shift=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10),btn=(s,a,c='')=>'<button type="button" class="'+c+'" onclick="'+a+'">'+s+'</button>',store=local?'kd_local1':'kd_session1'
-let day=now(),month=day.slice(0,7),tab=0,s={users:[],events:[]},i=0,key,room,invite=/^#[a-f0-9]{32}-[a-f0-9]{32}$/.test(location.hash)?location.hash.slice(1):'',timer,busy=false,photos=[],active=false
+let day=now(),month=day.slice(0,7),tab=0,s={users:[],events:[]},i=0,key,room,invite='',timer,busy=false,photos=[],active=false
 function demo(){let d=now();return {users:[{name:'Alperen',birth:'2005-04-07'},{name:'Ahsen',birth:'2005-09-16'}],met:shift(d,-347),events:['Sahilde kahve','Vapurda gün batımı','Sinema akşamı','Pazar kahvaltısı'].map((title,k)=>({title,id:k+1,day:shift(d,[-12,-2,2,7][k]),place:['Tuzla Sahili','Kadıköy İskelesi','Viaport Marina','Moda'][k],time:['14:30','17:00','19:30','10:00'][k],status:['done','done','ok','wait'][k],by:1,rev:1,notes:k===1?[{body:'Dönüş vapurunu bilerek kaçırdık.',photos:[]},{body:'Bir sonraki sefere yine aynı koltukta oturalım.',photos:[]}]:[null,null]}))}}
 function msg(t){let el=$('#toast');(dlg.open?dlg:document.body).append(el);el.textContent=t;el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,3200)}
 function popup(title,h){dlg.className="";document.body.append($('#toast'));dlg.innerHTML='<div class=row><h2>'+title+'</h2>'+btn('×','dlg.close()','arrow')+'</div>'+h;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
@@ -742,10 +773,10 @@ function badge(n){
 }
 function settings(){
  const u=s.users[i]
- popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.5.5</small></div></div><div class=pad>'+
+ popup('Profil','<div class="row identity"><div class=face>'+badge(i)+'</div><div><b>'+displayName(i)+'</b><br><small>'+fmt(u.birth,{dateStyle:'long'})+' · Alpha 0.5.7</small></div></div><div class=pad>'+
  btn('Profili düzenle','editIdentity()','primary')+
- (pair()?btn(s.plus?'Premium · Deneme':'Free · Premium’u dene','premium()','soft')+btn('Tanışma tarihini düzenle','meet()','soft'):btn('Davet kodunu yenile','rotateCode()','soft'))+
- btn('Bildirimler','pushPanel()','soft')+btn('Satın almalar','billing()','soft')+btn('Hesap ve güvenlik','accountPanel()','soft')+btn('Çıkış yap','logout()')+'</div>')
+ (pair()?btn(s.plus?'Premium · Deneme':'Free · Premium’u dene','premium()','soft')+btn('Tanışma tarihini düzenle','meet()','soft'):btn('Davet bağlantısını yenile','rotateCode()','soft'))+
+ (iosBrowser()?btn('Ana ekrana ekle','homeGuide()','soft'):'')+btn('Bildirimler','pushPanel()','soft')+btn('Satın almalar','billing()','soft')+btn('Hesap ve güvenlik','accountPanel()','soft')+btn('Çıkış yap','logout()')+'</div>')
 }
 function rotateCode(){if(confirm('Eski davet bağlantısı geçersiz olacak. Yenilensin mi?'))send({type:'rotate'})}
 function accountPanel(){
@@ -869,7 +900,8 @@ const base=location.origin+location.pathname,files=new Map()
 function loginScreen(){
  $('header').innerHTML='<div class=brand><div class=logo></div>Karam<b>Date</b></div>'
  $('nav').innerHTML=''
- m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.5.5</div><h1>İki kalp,<br>bir takvim.</h1></section><form class="card stack" onsubmit="authenticate(event)"><label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button><small id=authInfo role=status></small></form></div>'
+ if(inviteStart())return
+ m.innerHTML='<div class=welcome><section class=hero><div class=tag>KARAMDATE · 0.5.7</div><h1>'+(invite?'Davetin hazır ♥':'İki kalp,<br>bir takvim.')+'</h1></section><form class="card stack" onsubmit="authenticate(event)">'+transferButton()+'<label>E-posta<input type=email name=email autocomplete=email required></label><label>Şifre<input type=password name=pass minlength=8 autocomplete=current-password required></label><button class=primary>Giriş yap</button><button class=soft value=new>Hesap oluştur</button><button type=button class=pink onclick="forgot()">Şifremi unuttum</button>'+(invite?btn('Davetten vazgeç','forgetLink()'):installed()?btn('Daveti yapıştır','pasteInvite()','soft'):'')+'<small id=authInfo role=status>'+(invite?'Eşleşmek için giriş yap veya hesap oluştur.':'')+'</small></form></div>'
 }
 async function authenticate(ev){
  ev.preventDefault()
@@ -880,7 +912,7 @@ async function authenticate(ev){
  const {data:d,error}=ev.submitter?.value==='new'?await cloud.auth.signUp({...data,options:{emailRedirectTo:base}}):await cloud.auth.signInWithPassword(data)
  if(error)throw error
  if(d.session){if(invite)sessionStorage.setItem('kdInvite',invite);location.reload()}
- else info.textContent='E-postanı kontrol et. Doğruladıktan sonra bu sayfadan giriş yap.'
+ else info.textContent='E-postanı doğrula. Ardından bu sekmeye geri dönüp giriş yap.'
  }catch(e){info.textContent=e.message}
 }
 async function logout(){
@@ -890,10 +922,7 @@ async function logout(){
  try{await cloud.auth.signOut({scope:'local'})}finally{localStorage.removeItem('karamdate47');history.replaceState({},'',base);location.reload()}
 }
 async function load(){
- if(invite)sessionStorage.setItem('kdInvite',invite)
- else invite=sessionStorage.getItem('kdInvite')||''
- if(!/^[a-f0-9]{32}-[a-f0-9]{32}$/.test(invite))invite=''
- 
+ captureLink()
  if(!window.supabase){m.textContent='Bağlantı kurulamadı. İnterneti kontrol edip sayfayı yenile.';return}
  cloud=window.supabase.createClient('https://hznzqgxzvuffhuvjzaaz.supabase.co','sb_publishable_XuuVq4cpqsjQi8NRi8Hffw_mioSESVI',{auth:{storageKey:'karamdate47'}})
  const {data:{session}}=await cloud.auth.getSession()
@@ -1035,7 +1064,13 @@ async function perform(a){
  if(z.same){openIncoming();return}
  if(!ready)return
  if(room&&room!==z.room){files.clear();location.replace(base);location.reload();return}
- if(z.s.users.length){invite='';sessionStorage.removeItem('kdInvite');history.replaceState({},'',base)}
+ if(z.s.users.length){
+ if(invite&&a.type==='read'){
+ const own=invite.split('-')[0]===z.room
+ const info=own?'Bu davet zaten senin takvimine ait.':z.s.users.length===2?'Bu hesap zaten eşleşmiş. Mevcut eşleşmen korundu.':'Önce Profil’den kendi açık davetini kapatıp gelen bağlantıyı tekrar aç.'
+ setTimeout(()=>msg(info),400)
+ }
+ invite='';sessionStorage.removeItem('kdInvite');history.replaceState({},'',base)}
  
  const mediaIndex=new Map(z.s.events.map(e=>[e.id,e.notes[z.i]?.photos?.slice()]))
  await hydrate(z)
@@ -1056,9 +1091,13 @@ async function perform(a){
  if(a.type==='deleteMeeting'){photos=[];if(selectedMemory===a.id)selectedMemory=null;msg('Buluşma silindi.')}
  if(a.type==='done')note(a.id)
  if(a.type==='updateProfile')msg('Profil güncellendi.')
+ if(a.type==='profile'&&a.join){if(iosBrowser()&&pair())homeGuide();else msg('Eşleştiniz ♥')}
  if(a.type==='rotate')msg('Yeni davet hazır.')
  if(a.type==='note')msg('Anın kaydedildi.')
  }catch(e){
+ if(a.type==='profile'&&a.join&&/davet (geçersiz|kullanılmış)/i.test(e.message)){
+ dlg.close();forgetLink();msg('Davet kullanılmış veya yenilenmiş. Yeni bir bağlantı iste.');return
+ }
  if(a.type==='read'){
  if($('#bootText')){bootError(e.message);networkStatus('');return}
  networkStatus('Bağlantı kesildi · Yeniden dene');return
@@ -1068,12 +1107,130 @@ async function perform(a){
  }
 }
 const displayName=n=>esc(s.users[n]?.name),pair=()=>s.users.length===2,code=()=>local?s.code:room+'-'+s.code
-function profile(join){
- popup(join?'Daveti kabul et':'Profilini oluştur','<form onsubmit="register(event)">'+(join?'<label>Davet kodu veya bağlantısı<input name=code required value="'+esc(local?s.code:invite)+'"></label>':'')+'<label>İsmin<input required name=person maxlength=30 autocomplete=given-name></label><label>Doğum tarihin<input type=date name=birth required max="'+now()+'"></label><button class=primary>Devam et</button></form>')
+const tokenOK=v=>typeof v==='string'&&/^[a-f0-9]{32}-[a-f0-9]{32}$/.test(v)
+const installed=()=>navigator.standalone===true||window.matchMedia('(display-mode: standalone)').matches
+let inviteLabel='',introPassed=false
+function iosBrowser(){
+ return !installed()&&(/iPhone|iPod|iPad/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))
 }
-function register(ev){ev.preventDefault();let f=new FormData(ev.target),v=f.get('code')?.trim().split('#').pop(),[r,c]=(v||'').split('-');if(f.has('code')&&!/^[a-f0-9]{32}-[a-f0-9]{32}$/.test(v||''))return msg('Davet kodunu kontrol et.');send({type:'profile',join:f.has('code'),name:f.get('person'),birth:f.get('birth'),room:r,code:local?v:c})}
+function inviteStart(){
+ if(!invite||!iosBrowser()||introPassed||recoveryLink)return false
+ const title=inviteLabel?esc(inviteLabel)+' seni KaramDate’e davet ediyor!':'KaramDate’e davetlisin!'
+ m.innerHTML='<div class="welcome kdJoin"><section class="card kdGreeting"><div class="logo"></div><strong>İKİNİZ İÇİN</strong><h1>'+title+'</h1><p>Buluşmalarınızı planlayın, anılarınızı saklayın ve minik tavşanınızı birlikte büyütün.</p><div class="kdTip">'+(ready?'Adını ve doğum tarihini girerek daveti kabul et.':'Giriş yap veya hesap oluştur, ardından profilini tamamla.')+' Eşleşince KaramDate’i ana ekranına nasıl ekleyeceğini göstereceğiz.</div>'+btn(ready?'Davete devam et':'Giriş yap veya hesap oluştur','continueInvite()','primary')+btn('Davetten vazgeç','forgetLink()','soft')+'</section></div>'
+ return true
+}
+function continueInvite(){
+ introPassed=true
+ if(!invite)return
+ if(ready)render()
+ else loginScreen()
+}
+function homeGuide(){
+ if(!iosBrowser())return
+ const shareIcon='<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9H4v12h16V9h-4"/><path class="kdArrow" d="M12 15V2m-4 4 4-4 4 4"/></svg>'
+ const rows=[
+ ['Safari’de Paylaş’a dokun','Görünmüyorsa önce ••• menüsünü aç.',shareIcon],
+ ['Ana Ekrana Ekle’yi seç','Listeyi aşağı kaydır. Gerekirse Eylemleri Düzenle’den ekle.','<span class="kdPlus">＋</span>'],
+ ['Web Uygulaması Olarak Aç','Bu seçeneği aç ve Ekle’ye dokun.','<span class="kdSwitch"></span>'],
+ ['KaramDate’i aç','Ana ekrandaki simgeye dokun. Giriş istenirse aynı hesabı kullan.','<span class="logo"></span>']
+ ]
+ popup('Ana ekrana ekle','<div class="kdSteps"><p>'+(pair()?'Eşleşmeniz hesabına kaydedildi. Tekrar davet gerekmez.':'KaramDate’e tek dokunuşla ulaş.')+'</p>'+rows.map(([label,detail,icon],k)=>'<div class="kdStep"><span class="kdNo">'+(k+1)+'</span><div><b>'+label+'</b><small>'+detail+'</small></div><span class="kdMark">'+icon+'</span></div>').join('')+btn('Tarayıcıda devam et','dlg.close()','primary')+'</div>')
+ dlg.classList.add('kdInstall')
+}
+function invitation(url){
+ try{
+ const u=new URL(url)
+ if(u.origin!==location.origin||u.pathname.replace(/index\.html$/,'')!==location.pathname.replace(/index\.html$/,'')||u.username||u.password)return ''
+ const v=u.searchParams.get('invite')??(u.hash.startsWith('#invite=')?new URLSearchParams(u.hash.slice(1)).get('invite'):u.hash.slice(1))
+ return tokenOK(v)?v:''
+ }catch{return ''}
+}
+function fromMessage(value){
+ for(const url of String(value||'').match(/https?:\/\/[^\s<>"']+/g)||[]){
+ const v=invitation(url.replace(/[.,!?)]+$/,''))
+ if(v)return v
+ }
+ return ''
+}
+function pendingLink(){
+ const p=new URLSearchParams(location.search)
+ return invitation(base+location.search+location.hash)||fromMessage(p.get('shared_url'))||fromMessage(p.get('shared_text'))
+}
+function linkFor(v){return base.replace(/index\.html$/,'')+'#invite='+v}
+function saveInvite(v){
+ inviteLabel='';introPassed=false
+ invite=v
+ if(v)sessionStorage.setItem('kdInvite',v)
+ else sessionStorage.removeItem('kdInvite')
+}
+function captureLink(){
+ if(recoveryLink)return
+ const p=new URLSearchParams(location.search)
+ const explicit=p.has('invite')||p.has('shared_url')||p.has('shared_text')||/^#(invite=|[a-f0-9]{32}-)/.test(location.hash)
+ const found=pendingLink()
+ if(explicit){
+ saveInvite(found)
+ const label=new URLSearchParams(location.hash.slice(1)).get('from')
+ inviteLabel=found&&label?label.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,30):''
+ history.replaceState({},'',base)
+ if(!found)setTimeout(()=>msg('Davet bağlantısı geçersiz. Yeni bir bağlantı iste.'),300)
+ }else{
+ const old=sessionStorage.getItem('kdInvite')
+ invite=tokenOK(old)?old:'';introPassed=!!invite
+ }
+}
+function inviteMessage(){
+ const name=s.users[i].name.trim().replace(/\s+/g,' ')
+ return {title:'KaramDate',text:'💌 '+name+' seni KaramDate’e davet ediyor!\n\nBuluşmalarınızı planlayın, anılarınızı saklayın ve minik tavşanınızı birlikte büyütün. 🐰❤️\n',url:linkFor(code())+'&from='+encodeURIComponent(name)}
+}
+async function share(copy=false){
+ if(pair()||!tokenOK(code()))return msg('Davet bağlantını yenile.')
+ const data=inviteMessage(),all=data.text+'\n'+data.url
+ if(!copy&&navigator.share){
+ try{await navigator.share(data);return}catch(e){if(e.name==='AbortError')return}
+ }
+ try{await navigator.clipboard.writeText(all);msg('Davet mesajı kopyalandı.')}
+ catch{prompt('Davet mesajın',all)}
+}
+async function copyToApp(){
+ if(!tokenOK(invite))return
+ try{await navigator.clipboard.writeText(linkFor(invite))}
+ catch{prompt('Davet bağlantısını kopyala',linkFor(invite))}
+ const hint=dlg.open?dlg.querySelector('.handoff'):m.querySelector('.handoff')
+ if(hint)hint.textContent='KaramDate simgesini aç → Daveti yapıştır'
+ msg('Ana ekrandan KaramDate’i açıp “Daveti yapıştır”a dokun.')
+}
+async function pasteInvite(){
+ let value=''
+ try{value=await navigator.clipboard.readText()}catch{value=prompt('Davet bağlantısını yapıştır')||''}
+ const found=fromMessage(value)
+ if(!found)return msg('KaramDate davet bağlantısını kopyalayıp tekrar dene.')
+ if(s.users.length)return msg('Bu hesapta zaten bir eşleşme veya açık davet var.')
+ saveInvite(found)
+ if(ready)profile(true)
+ else loginScreen()
+}
+function transferButton(){
+ return invite&&!installed()&&!iosBrowser()?btn('Ana ekran uygulaması için kopyala','copyToApp()','soft handoff'):''
+}
+function profile(join){
+ if(join&&!tokenOK(invite))return pasteInvite()
+ popup(join?'Birlikte başlayın':'Profilini oluştur','<form onsubmit="register(event,'+join+')">'+(join?'<small>Profilini tamamladığında seni davet eden kişiyle eşleşeceksin.</small>':'')+'<label>İsmin<input required name=person maxlength=30 autocomplete=given-name></label><label>Doğum tarihin<input type=date name=birth required max="'+now()+'"></label><button class=primary>'+(join?'Profili tamamla ve eşleş':'Devam et')+'</button>'+(join?transferButton():'')+'</form>')
+}
+function register(ev,join){
+ ev.preventDefault()
+ const f=new FormData(ev.target)
+ if(join&&!tokenOK(invite))return msg('Davet bağlantısını tekrar aç.')
+ const [r,c]=join?invite.split('-'):[]
+ send({type:'profile',join,name:f.get('person'),birth:f.get('birth'),room:r,code:c})
+}
+function forgetLink(){saveInvite('');if(ready)render();else loginScreen()}
+window.addEventListener('hashchange',()=>{
+ if(!pendingLink())return
+ if(dlg.open||writing){msg('Açık işlemi bitirip daveti tekrar aç.');return}
+ location.reload()
+})
 function meet(){popup('Ne zaman tanıştınız?','<form onsubmit="event.preventDefault();send({type:\'met\',day:this.elements.met.value})"><label>Tanışma tarihiniz<input type=date name=met required max="'+now()+'" value="'+esc(s.met)+'"></label><button class=primary>Kaydet</button></form>')}
-async function share(){if(["localhost","127.0.0.1"].includes(location.hostname))return prompt("Diğer cihazda ağ adresini açıp bu kodu gir",code());let url=base+'#'+code();try{if(navigator.share)return await navigator.share({title:'KaramDate',text:'Takvimimizi birlikte oluşturalım ❤️',url});await navigator.clipboard.writeText(url);msg('Bağlantı kopyalandı.')}catch(e){if(e.name!=='AbortError')prompt('Davet bağlantısı',url)}}
 let reel=null
 function stopReel(){
  if(reel)clearInterval(reel.timer)
@@ -1163,9 +1320,10 @@ function render(){
  $('header').innerHTML='<div class=brand><div class=logo></div><span>Karam<b>Date</b></span></div><div class=row>'+(local?btn(temporary?'Geçici demo':'Yerel demo',s.users.length?'settings()':'resetDemo(true)','demo'):'')+(pair()&&s.met?premiumBadge():'')+(s.users.length?btn(badge(i),'settings()','avatar'):'')+'</div>'
  $('nav').innerHTML=''
  let hero=(tag,h,t)=>'<section class=hero><div><div class=tag>'+tag+'</div><h1>'+h+'</h1><p>'+t+'</p></div></section>'
+ if(!s.users.length&&inviteStart())return
  if(!pair()||!s.met){
  if(!s.users.length)$('header').insertAdjacentHTML('beforeend',btn('Hesap','accountPanel()','soft'))
- m.innerHTML='<div class=welcome>'+hero('KARAMDATE','İki kalp,<br>bir takvim.','Anılarınız ve planlarınız bir arada.')+'<section class="card stack">'+(!s.users.length?'<h2>Hoş geldin</h2>'+btn('Davet oluştur','profile(false)','primary')+(!local?btn(invite?'Daveti kabul et':'Davet kodum var','profile(true)','soft'):''):!pair()?'<h2>'+displayName(0)+', davetin hazır</h2><input readonly onclick="this.select()" value="'+esc(code())+'">'+(local?'<small>Bu kod yalnızca bu demoda çalışır.</small>'+btn('İkinci kişi olarak kabul et','profile(true)','primary'):btn('Bağlantıyı paylaş','share()','primary')+'<small>Diğer cihazdan katılım bekleniyor…</small>'):'<h2>'+displayName(0)+' &amp; '+displayName(1)+'</h2>'+btn('Tanışma tarihini seç','meet()','primary'))+'</section></div>'
+ m.innerHTML='<div class=welcome>'+hero('KARAMDATE','İki kalp,<br>bir takvim.','Anılarınız ve planlarınız bir arada.')+'<section class="card stack">'+(!s.users.length?(invite?'<h2>Davetin hazır ♥</h2>'+btn('Profili tamamla ve eşleş','profile(true)','primary')+transferButton()+btn('Davetten vazgeç','forgetLink()'):'<h2>Hoş geldin</h2>'+btn('Davet oluştur','profile(false)','primary')+btn('Daveti yapıştır','pasteInvite()','soft')):!pair()?'<h2>'+displayName(0)+', davetin hazır</h2>'+btn('Partnerini davet et','share()','primary')+btn('Davet mesajını kopyala','share(true)','soft')+'<small>Bağlantıyı yalnızca partnerinle paylaş. Eşleştiğinizde bağlantı geçersiz olur.</small>':'<h2>'+displayName(0)+' &amp; '+displayName(1)+'</h2>'+btn('Tanışma tarihini seç','meet()','primary'))+'</section></div>'
  if(invite&&!s.users.length&&!dlg.open&&!document.documentElement?.hasAttribute('data-block'))profile(true);return}
  navBar()
  if(tab===3)return rabbit()
@@ -1441,8 +1599,8 @@ function fitScreen(){
  document.addEventListener('focusin',measure)
  document.addEventListener('focusout',()=>setTimeout(measure,80))
  for(const t of ['gesturestart','gesturechange','gestureend','dblclick'])document.addEventListener(t,e=>e.preventDefault(),{passive:false})
- document.addEventListener('wheel',e=>{if(e.ctrlKey||!e.target.closest('dialog.meetingSheet'))e.preventDefault()},{passive:false})
- document.addEventListener('touchmove',e=>{if(e.touches.length>1||!e.target.closest('input[type=range],dialog.meetingSheet'))e.preventDefault()},{passive:false})
+ document.addEventListener('wheel',e=>{if(e.ctrlKey||!e.target.closest('dialog.meetingSheet,dialog.kdInstall,main .welcome'))e.preventDefault()},{passive:false})
+ document.addEventListener('touchmove',e=>{if(e.touches.length>1||!e.target.closest('input[type=range],dialog.meetingSheet,dialog.kdInstall,main .welcome'))e.preventDefault()},{passive:false})
  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','=','-','0'].includes(e.key))e.preventDefault()})
  measure()
 }
@@ -2097,7 +2255,7 @@ function phoneScreen(){
  const phone=/iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent)||navigator.userAgentData?.mobile===true
  const sideways=screen.orientation?.type?screen.orientation.type.startsWith('landscape'):typeof window.orientation==='number'?Math.abs(window.orientation)===90:screen.width>screen.height
  const root=document.documentElement
- if(phone&&!sideways){let blocked=root.hasAttribute('data-block');root.removeAttribute('data-block');if(ready&&blocked&&invite&&!s.users.length&&!dlg.open)profile(true);return}
+ if(phone&&!sideways){let blocked=root.hasAttribute('data-block');root.removeAttribute('data-block');if(ready&&blocked&&invite&&!s.users.length&&!dlg.open&&!$('.kdJoin'))profile(true);return}
  root.setAttribute('data-block','1')
  if(document.activeElement?.matches('input,textarea'))document.activeElement.blur()
  $('#gateTitle').textContent=phone?'Telefonunu dik tut':'KaramDate telefonda'
