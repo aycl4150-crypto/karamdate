@@ -643,8 +643,9 @@ dialog.kdWrap::backdrop{background:#100818}
 dialog.kdWrap button.kwPin{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;background:transparent;border:0;border-radius:8px;min-width:0;padding:0}
 .kwPin svg{position:absolute;top:calc(114% - 10px);box-sizing:content-box;border-radius:50%;padding:4px;color:#431330;background:#ffe3a9;box-shadow:0 1px 9px #44153155;opacity:0;transform:scale(.6);transition:opacity .2s,transform .24s}
 .kwPin[aria-pressed=true] svg{opacity:1;transform:scale(1)}
-#kwFoot.finish{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-dialog.kdWrap #kwFoot.finish button{padding:0;width:100%;min-width:0}
+#kwFoot.finish{display:grid;grid-template-columns:.78fr 1fr 1.18fr;gap:7px}
+dialog.kdWrap #kwFoot.finish button{padding:0 5px;width:100%;min-width:0;font-size:clamp(10px,2.9vw,13px);white-space:nowrap}
+dialog.kdWrap #kwFoot.finish #kwCollage{background:linear-gradient(115deg,#fff4dc,#f7c6d5);color:#35172d;border-color:#fff5e8;font-weight:800}
 dialog.kdWrap [hidden]{display:none!important}
 #kwHint,#kwCredit{position:absolute;bottom:calc(70px + env(safe-area-inset-bottom));left:3%;right:3%;font:600 12px/1.3 system-ui;text-align:center;color:#ffe4da}
 #kwCredit{font-size:12px;max-height:44px;overflow:auto;touch-action:pan-y;background:#221133e8;border-radius:8px}
@@ -889,7 +890,7 @@ async function kdWrapped(end=now()){
   }
  }
  await Promise.all([worker(),worker(),worker()])
- if(active())story.finish()
+ if(active())story.finish(missing)
 }
 
 function kwPlay(end,stats,photos,total){
@@ -914,7 +915,7 @@ function kwPlay(end,stats,photos,total){
  const gallery=events.map(e=>photos.filter(p=>p.e===e)),roll=gallery.flatMap(q=>q.slice(0,1))
  const sample=(all,n)=>all.length<=n?all:Array.from({length:n},(_,j)=>all[Math.round(j*(all.length-1)/(n-1))])
  const picks=sample(roll.length>=3?roll:photos,3).slice()
- let pending=total>0,waitFirst=false,queuedStep=false,dirty=true,alive=true
+ let pending=total>0,waitFirst=false,queuedStep=false,dirty=true,alive=true,collageMissing=0
  function refresh(){
   if(!dirty)return
   dirty=false
@@ -942,6 +943,7 @@ function kwPlay(end,stats,photos,total){
  let busy=false,cycle=0
  const footer=dlg.querySelector('#kwFoot'),header=dlg.querySelector('#kwHead')
  const mix=document.createElement('button');mix.id='kwMix';mix.textContent='⤨  Karıştır';mix.ariaLabel='Fotoğrafları karıştır'
+ const collageButton=document.createElement('button');collageButton.id='kwCollage';collageButton.textContent='Kolajı paylaş';collageButton.ariaLabel='Yılın tüm fotoğraflarından oluşan kolajı paylaş';collageButton.disabled=!photos.length
  const hint=document.createElement('div');hint.id='kwHint';hint.role='status';dlg.append(hint)
  let positions=[]
  const pins=[]
@@ -1325,13 +1327,13 @@ function kwPlay(end,stats,photos,total){
   }else if(mode==='map'){
    winners()
   }else if(mode==='album'){
-   label('F O T O Ğ R A F   A L B Ü M Ü')
+   label('Y I L I N   F O T O Ğ R A F L A R I')
    const set=sample(photos,Math.min(6,photos.length))
    set.forEach((p,j)=>{
     const row=set.length>3?Math.floor(j/3):0,x=j%3-(Math.min(3,set.length-row*3)-1)/2
     instant(p,210+x*120,mid+(set.length>3?row*153-86:-18),set.length===1?208:116,set.length===1?215:123,.07*Math.sin(z+j),fmt(p.e.day,{day:'numeric',month:'short'}),j*.18)
    })
-   type(total+' kare',mid+183,39,b,.9,500,210,360,true)
+   type(total+' kare  ·  tamamı kolajda',mid+183,27,b,.9,500,360,360,true)
   }else if(mode==='pet'){
    const xp=s.pet.xp||0,level=Math.min(4,Math.floor(xp/50))
    hop(level)
@@ -1356,14 +1358,14 @@ function kwPlay(end,stats,photos,total){
  rabbit.onload=()=>{if(canvas.isConnected&&dlg.open)paint()};function controls(){
   const final=k===scenes.length-1
   if(final){
-   header.insertBefore(back,pause);footer.replaceChildren(mix,action);layout();pinState()
+   header.insertBefore(back,pause);footer.replaceChildren(mix,action,collageButton);layout();pinState()
   }else footer.replaceChildren(back,action,next)
   footer.classList.toggle('finish',final)
   pins.forEach(btn=>btn.hidden=!final);hint.hidden=!final||!pins.length
   if(!final)credits.hidden=scenes[k]!=='map'||!podium.some(p=>p.google)
   else credits.hidden=true
   pause.textContent=final?'↻':paused?'▶':'Ⅱ';pause.ariaLabel=final?'Baştan oynat':paused?'Oynat':'Duraklat'
-  action.textContent=final?'Özetini paylaş ↗':'Sonraki  →';next.style.visibility=final?'hidden':'visible'
+  action.textContent=final?'İstatistiği paylaş':'Sonraki  →';collageButton.disabled=!photos.length;next.style.visibility=final?'hidden':'visible'
   bars.forEach((v,j)=>v.style.transform='scaleX('+(j<k||final?1:j===k?t/duration():0)+')')
  }
  function go(j){
@@ -1409,6 +1411,47 @@ function kwPlay(end,stats,photos,total){
    return
   }
   if(e.clientX-canvas.getBoundingClientRect().left<canvas.clientWidth*.33)back.click();else if(k<scenes.length-1)next.click()}
+ async function shareYearCollage(){
+  if(!photos.length)return msg('Bu yıl için paylaşılabilecek fotoğraf bulunamadı.')
+  if(collageMissing)return msg(collageMissing+' fotoğraf yüklenemedi. Eksiksiz kolaj için Wrapped’ı yeniden açıp tekrar dene.')
+  if(collageButton.disabled)return
+  collageButton.disabled=true;collageButton.textContent='Hazırlanıyor…'
+  try{
+   const ordered=photos.slice().sort((a,b)=>a.idx-b.idx||a.order-b.order)
+   if(ordered.some(p=>!p.pic||!p.pic.width||!p.pic.height))throw Error('Bazı fotoğraflar hazırlanamadı. Wrapped’ı yeniden açıp tekrar dene.')
+   const width=1200,cols=ordered.length<=24?4:ordered.length<=48?5:6,gap=13,margin=34,header=220,footer=128
+   const tileW=Math.floor((width-margin*2-gap*(cols-1))/cols),tileH=Math.round(tileW*1.04),rows=Math.ceil(ordered.length/cols)
+   const height=header+margin+rows*tileH+(rows-1)*gap+footer
+   if(height>15000)throw Error('Fotoğraf sayısı tek bir görsel için çok yüksek. Daha küçük bir yıl aralığı seçmeyi dene.')
+   const out=document.createElement('canvas');out.width=width;out.height=height
+   const ctx=out.getContext('2d',{alpha:false})
+   const bg=ctx.createLinearGradient(0,0,width,height);bg.addColorStop(0,'#170f24');bg.addColorStop(.48,'#54203e');bg.addColorStop(1,'#211329')
+   ctx.fillStyle=bg;ctx.fillRect(0,0,width,height)
+   const glow=ctx.createRadialGradient(width*.5,header,5,width*.5,header,width*.8);glow.addColorStop(0,'#d65b8050');glow.addColorStop(1,'#d65b8000');ctx.fillStyle=glow;ctx.fillRect(0,0,width,height)
+   for(let j=0;j<42;j++){const x=(j*193+71)%width,y=(j*127+31)%height;ctx.fillStyle=j%3?'#ffe6bd88':'#f4b6c766';ctx.fillRect(x,y,j%5===0?3:2,j%5===0?3:2)}
+   ctx.textAlign='center';ctx.textBaseline='middle'
+   ctx.fillStyle='#f8d9a6';ctx.font='italic 800 112px Georgia,serif';ctx.fillText(year,width/2,91)
+   ctx.fillStyle='#fff0df';ctx.font='600 25px system-ui,Arial,sans-serif';ctx.letterSpacing='7px';ctx.fillText('BİZİM YILIMIZ',width/2,171);ctx.letterSpacing='0px'
+   const top=header+margin
+   ordered.forEach((p,j)=>{
+    const x=margin+(j%cols)*(tileW+gap),y=top+Math.floor(j/cols)*(tileH+gap),im=p.pic
+    ctx.save();ctx.shadowColor='#09051088';ctx.shadowBlur=12;ctx.shadowOffsetY=5
+    ctx.fillStyle='#fff8ee';ctx.beginPath();ctx.roundRect(x-4,y-4,tileW+8,tileH+8,9);ctx.fill();ctx.restore()
+    ctx.save();ctx.beginPath();ctx.roundRect(x,y,tileW,tileH,5);ctx.clip()
+    const scale=Math.max(tileW/im.width,tileH/im.height),sw=tileW/scale,sh=tileH/scale,sx=(im.width-sw)/2,sy=(im.height-sh)/2
+    ctx.drawImage(im,sx,sy,sw,sh,x,y,tileW,tileH);ctx.restore()
+   })
+   const footY=top+rows*tileH+(rows-1)*gap+70
+   ctx.fillStyle='#f8d9a6';ctx.font='italic 500 35px Georgia,serif';ctx.fillText('Birlikte biriktirdiğimiz '+ordered.length+' kare',width/2,footY)
+   ctx.fillStyle='#fff0df';ctx.font='600 24px Georgia,serif';ctx.fillText('KaramDate',width/2,height-49)
+   const blob=await new Promise((resolve,reject)=>out.toBlob(v=>v?resolve(v):reject(Error('Kolaj görseli oluşturulamadı.')),'image/jpeg',.94))
+   const file=new File([blob],'KaramDate-'+year+'-Fotoğraf-Kolajı.jpg',{type:'image/jpeg'})
+   try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});return}}catch(e){if(e.name==='AbortError')return}
+   const url=URL.createObjectURL(file),link=document.createElement('a');link.href=url;link.download=file.name;link.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
+  }catch(e){msg(e.message||'Kolaj oluşturulamadı. Tekrar dene.')}
+  finally{collageButton.disabled=!photos.length;collageButton.textContent='Kolajı paylaş'}
+ }
+ collageButton.onclick=shareYearCollage
  action.onclick=()=>{
   if(k<scenes.length-1)return next.click()
   t=Math.max(t,2100);paint()
@@ -1430,8 +1473,8 @@ function kwPlay(end,stats,photos,total){
    if(queuedStep&&(!waitFirst||photos.some(p=>p.idx===0)))go(k+1)
    else if(scenes[k]==='first'&&gallery[0].length===0&&photos.some(p=>p.idx===0)){refresh();paint()}
   },
-  finish(){
-   pending=false;dirty=true;refresh();preparePoster()
+  finish(missing=[]) {
+   collageMissing=missing.length;pending=false;dirty=true;refresh();collageButton.disabled=!photos.length;preparePoster()
    if(queuedStep)go(k+1)
    else if(scenes[k]!=='final'){paint();controls()}
   }
