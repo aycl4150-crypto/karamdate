@@ -648,8 +648,9 @@ dialog.kdWrap #kwFoot.finish button{padding:0 5px;width:100%;min-width:0;font-si
 dialog.kdWrap #kwFoot.finish #kwCollage{background:linear-gradient(115deg,#fff4dc,#f7c6d5);color:#35172d;border-color:#fff5e8;font-weight:800}
 dialog.kdWrap [hidden]{display:none!important}
 #kwHint,#kwCredit{position:absolute;bottom:calc(70px + env(safe-area-inset-bottom));left:3%;right:3%;font:600 12px/1.3 system-ui;text-align:center;color:#ffe4da}
-#kwCredit{font-size:12px;max-height:44px;overflow:auto;touch-action:pan-y;background:#221133e8;border-radius:8px}
-#kwCredit a{display:inline-block;padding:3px;color:white}
+#kwCredit{font-size:12px;max-height:70px;overflow:auto;touch-action:pan-y;background:#221133e8;border-radius:8px}
+#kwCredit a,#kwCredit span{display:inline;padding:0 2px;color:white}
+#kwCredit div{padding:3px 6px;line-height:1.3}#kwCredit b{font-weight:750;color:white}
 dialog.kdWrap canvas{display:block;width:100%;height:100%;object-fit:contain;touch-action:manipulation}
 #kwBars,#kwHead,#kwFoot{position:absolute;left:5%;right:5%;display:flex;align-items:center;justify-content:space-between;gap:4px}
 #kwBars{top:calc(10px + env(safe-area-inset-top))}
@@ -832,20 +833,18 @@ function badge(n){
  const u=s.users[n]
  return u?.avatar?'<img src="'+u.avatar+'" alt="Profil fotoğrafı" class=portrait>':esc(Array.from(u?.name||'')[0]?.toLocaleUpperCase('tr'))
 }
-// Optional Maps JavaScript API + Places API (New). Use a website-restricted browser key.
-const KW_MAPS_KEY=''
+// Places requests are made by the authenticated Edge Function; no API key in the browser.
 const kwPlaceKey=label=>label.trim().replace(/\s+/g,' ').toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('ı','i').replace(/[^a-z0-9]+/g,' ').trim()||label
-function kwAllowed(){try{return !!KW_MAPS_KEY&&localStorage.getItem('kwMaps'+account)==='yes'}catch{return false}}
-function kwOpt(on){try{localStorage.setItem('kwMaps'+account,on?'yes':'no')}catch{msg('Tercih kaydedilemedi')}}
-let kwMapsReady
-function kwPlaces(){
- if(!kwMapsReady)kwMapsReady=new Promise((resolve,reject)=>{
-  window.kwMapsLoaded=()=>resolve(google.maps.importLibrary('places'))
-  const sc=document.createElement('script')
-  sc.src='https://maps.googleapis.com/maps/api/js?loading=async&language=tr&callback=kwMapsLoaded&key='+encodeURIComponent(KW_MAPS_KEY)
-  sc.onerror=reject;document.head.append(sc)
- }).catch(e=>{kwMapsReady=null;throw e})
- return kwMapsReady
+function kwAllowed(){try{return localStorage.getItem('kwAutoPlaces2'+account)!=='no'}catch{return true}}
+function kwOpt(on){try{localStorage.setItem('kwAutoPlaces2'+account,on?'yes':'no')}catch{msg('Tercih kaydedilemedi')}}
+function kwLoadVenue(url){
+ return new Promise((resolve,reject)=>{
+  const im=new Image()
+  let done=false
+  const finish=(ok)=>{if(done)return;done=true;clearTimeout(timer);im.onload=im.onerror=null;ok&&im.naturalWidth&&im.naturalHeight?resolve(im):reject(Error('Mekân görseli yüklenemedi'))}
+  const timer=setTimeout(()=>finish(false),7500)
+  im.referrerPolicy='no-referrer';im.onload=()=>finish(true);im.onerror=()=>finish(false);im.src=url
+ })
 }
 function kdYear(data,end){
  const year=end.slice(0,4),inYear=x=>x.day?.slice(0,4)===year&&x.day<=end
@@ -963,7 +962,18 @@ async function kdWrapped(end=now(),published=false){
  }
  const active=()=>story.active()&&s===data
  const targets=slots.flatMap(({items,e},idx)=>items.map((item,j)=>({...item,e,idx,order:j})))
- const queue=targets.slice().sort((a,b)=>Number(b.idx===0)-Number(a.idx===0)||a.order-b.order||a.idx-b.idx)
+ const venueKeys=new Set(stats.places.slice(0,3).map(p=>kwPlaceKey(p.label)))
+ const prioritized=new Set(),priority=new Map()
+ for(const q of targets){
+  const key=kwPlaceKey(q.e.place||'')
+  let rank=3
+  if(q.idx===0)rank=0
+  else if(venueKeys.has(key)&&!prioritized.has(key))rank=1
+  else if(q.idx===events.length-1)rank=2
+  if(venueKeys.has(key))prioritized.add(key)
+  priority.set(q,rank)
+ }
+ const queue=targets.slice().sort((a,b)=>priority.get(a)-priority.get(b)||a.order-b.order||a.idx-b.idx)
  let remaining=queue.length,firstLeft=queue.filter(q=>q.idx===0).length
  story.start(firstLeft)
  const deadline=Date.now()+45000
@@ -997,7 +1007,7 @@ async function kdWrapped(end=now(),published=false){
   }
  }
  await Promise.all([worker(),worker(),worker()])
- if(active())story.finish(missing)
+ if(active())story.finish(missing.concat(queue))
 }
 
 function kwPlay(end,stats,photos,total){
@@ -1116,40 +1126,51 @@ function kwPlay(end,stats,photos,total){
   credits.replaceChildren()
   const got=podium.filter(p=>p.google)
   if(!got.length)return
-  credits.append('Google Maps  ·  ')
   for(const p of got){
-   for(const author of p.authors){
-    const link=document.createElement('a')
-    if(/^https:\/\//.test(author.uri)){link.href=author.uri;link.target='_blank';link.rel='noopener noreferrer';link.onclick=()=>{paused=true;controls()}}
-    link.textContent=(podium.indexOf(p)+1)+' · '+author.displayName
-    credits.append(link)
+   const group=document.createElement('div'),title=document.createElement('b')
+   title.textContent=(podium.indexOf(p)+1)+' · Google Maps'
+   group.append(title)
+   for(const author of [...p.authors,...p.attributions]){
+    if(!author.displayName)continue
+    const uri=author.uri?.startsWith('//')?'https:'+author.uri:author.uri
+    const link=document.createElement(/^https:\/\//.test(uri||'')?'a':'span')
+    if(link.tagName==='A'){link.href=uri;link.target='_blank';link.rel='noopener noreferrer';link.onclick=()=>{paused=true;controls()}}
+    link.textContent=' · '+author.displayName;group.append(link)
    }
+   credits.append(group)
   }
  }
- if(kwAllowed()&&podium.length)kwPlaces().then(({Place})=>Promise.allSettled(podium.map(async p=>{
-  if(!canvas.isConnected||p.label.length>85||p.label.trim().split(/\s+/).length<2)return
-  const {places:results}=await Place.searchByText({textQuery:p.label,language:'tr',maxResultCount:4,fields:['displayName','formattedAddress','photos']})
-  const words=v=>kwPlaceKey(v||'').split(' ').filter(x=>x.length>1)
-  const tokens=words(p.label)
-  const matches=results.filter(r=>{
-   const title=words(r.displayName),all=title.concat(words(r.formattedAddress))
-   return tokens.some(w=>title.includes(w))&&tokens.every(w=>all.includes(w))
-  })
-  if(matches.length!==1||!canvas.isConnected)return
-  const entry=matches[0].photos?.[0]
-  if(!entry)return
-  const im=new Image();im.src=entry.getURI({maxWidth:600,maxHeight:600});await im.decode()
-  if(!canvas.isConnected||!dlg.open)return
-  p.google=im;p.authors=entry.authorAttributions||[];sources()
-  if(scenes[k]==='map')paint()
- }))).catch(()=>{})
+ function venuePaint(){if(alive&&dlg.open&&canvas.isConnected&&scenes[k]==='map'){refresh();paint();controls()}}
+ async function loadVenues(){
+  if(!kwAllowed()||!podium.length)return
+  podium.forEach(p=>p.venueStatus='loading')
+  try{
+   const result=await api({type:'wrappedPlaces',end})
+   if(!alive||!canvas.isConnected)return
+   await Promise.allSettled(podium.map(async p=>{
+    const cover=result.covers?.find(v=>v.key===kwPlaceKey(p.label))
+    p.venueStatus=cover?.status||result.venueStatus||'unavailable'
+    if(cover?.status==='ok'){
+     p.venueStatus='loading'
+     try{
+      const im=await kwLoadVenue(cover.url)
+      if(!alive||!canvas.isConnected)return
+      p.google=im;p.authors=cover.authors||[];p.attributions=cover.attributions||[];p.venueStatus='ok';sources()
+     }catch{p.venueStatus='unavailable'}
+    }
+    venuePaint()
+   }))
+  }catch{podium.forEach(p=>p.venueStatus='unavailable');venuePaint()}
+ }
+ if(kwAllowed()&&podium.length)loadVenues()
+ const venueCaption=status=>({loading:'Mekân fotoğrafı aranıyor…',noKey:'Google Places bağlı değil',ambiguous:'Mekân adı yeterince belirgin değil',notFound:'Mekân bulunamadı',noPhoto:'Mekân fotoğrafı bulunamadı',busy:'Arama sürüyor',unavailable:'Mekân fotoğrafı yüklenemedi'}[status]||'Fotoğraf bulunamadı')
  function winners(){
   const factor=Math.min(1,(H-211)/570)
   c.save();c.translate(210,Y-8);c.scale(factor,factor)
   type('B İ Z İ M   R O T A M I Z',-257,14,'#ffdf97',.1,800,0)
   type(places.length+' farklı yer',-218,36,'#fff',.23,800,0)
   const single=podium.length===1
-  podium.forEach(({label,n,google,local},j)=>{
+  podium.forEach(({label,n,google,local,venueStatus},j)=>{
    const f=ease((elapsed-.52-j*.57)/.75)
    if(!f)return
    const x=single?0:podium.length===2?(j? -90:89):[0,-103,103][j]
@@ -1162,18 +1183,27 @@ function kwPlay(end,stats,photos,total){
    c.save();c.beginPath();c.roundRect(-w/2,-h/2,w,h,8);c.clip()
    if(google||local){
     const pic=google||local.pic
-    const scale=Math.min(w/pic.width,h/pic.height),iw=pic.width*scale,ih=pic.height*scale
-    c.save();c.filter='blur(12px)';crop(pic,-w*.69,-h*.69,w*1.38,h*1.38);c.restore()
-    box(-w/2,-h/2,w,h,0,'#21102b80')
-    c.drawImage(pic,-iw/2,-ih/2,iw,ih)
+    if(google){
+     const iw=pic.naturalWidth,ih=pic.naturalHeight,r=Math.min(w/iw,h/ih)
+     box(-w/2,-h/2,w,h,0,'#25103d')
+     c.drawImage(pic,-iw*r/2,-ih*r/2,iw*r,ih*r)
+     box(-w/2,h/2-21,w,21,0,'#1e1425e8')
+     line('Google Maps',0,h/2-10,12,'#fff',650,w-8)
+    }else{
+     const scale=Math.min(w/pic.width,h/pic.height),iw=pic.width*scale,ih=pic.height*scale
+     c.save();c.filter='blur(12px)';crop(pic,-w*.69,-h*.69,w*1.38,h*1.38);c.restore()
+     box(-w/2,-h/2,w,h,0,'#21102b80');c.drawImage(pic,-iw/2,-ih/2,iw,ih)
+     box(-w/2,h/2-21,w,21,0,'#1e1425e8');line('Anılarınız',0,h/2-10,12,'#fff',650,w-8)
+    }
    }
    else{
     box(-w/2,-h/2,w,h,0,'#401e53')
-    bunnies(0,h*.42,h*.49);sparkle(0,-h*.32,7,tone)
+    bunnies(0,h*.24,h*.36);sparkle(0,-h*.32,7,tone)
+    line(venueCaption(venueStatus),0,h*.35,single?13:11,'#fff2e8',650,w-10)
    }
    const shine=c.createLinearGradient(-w+f*w*2,-40,-w+f*w*2+60,30)
    shine.addColorStop(0,'#ffffff00');shine.addColorStop(.5,'#ffffff66');shine.addColorStop(1,'#ffffff00')
-   c.fillStyle=shine;c.fillRect(-w/2,-h/2,w,h);c.restore()
+   if(!google){c.fillStyle=shine;c.fillRect(-w/2,-h/2,w,h-21)}c.restore()
    box(-w/2-19,-h/2-15,29,29,15,'#230e36');line(j+1,-w/2-4.5,-h/2,17,tone,900)
    line(label,0,h/2+18,15,'#291333',800,w-4)
    line(n+' buluşma',0,h/2+42,13,'#56254a',600,w-4)
@@ -1398,6 +1428,7 @@ function kwPlay(end,stats,photos,total){
   c.restore()
  }
  function paint(){
+  refresh()
   const mode=scenes[k];[bg,a,b,d]=palettes[mode].map(v=>'#'+v)
   elapsed=reduced?5:t/1000;spoken=[]
   const z=reduced?0:elapsed*.65,mid=Y,peak=Math.max(...months),e=mode==='first'?events[0]:events[N-1]
@@ -1578,7 +1609,7 @@ function kwPlay(end,stats,photos,total){
   progress(n,left){
    dirty=true;waitFirst=n>0
    if(queuedStep&&(!waitFirst||photos.some(p=>p.idx===0)))go(k+1)
-   else if(scenes[k]==='first'&&gallery[0].length===0&&photos.some(p=>p.idx===0)){refresh();paint()}
+   else if(scenes[k]==='map'||scenes[k]==='first'&&gallery[0].length===0&&photos.some(p=>p.idx===0)){refresh();paint()}
   },
   finish(missing=[]) {
    collageMissing=missing.length;pending=false;dirty=true;refresh();collageButton.disabled=!photos.length;preparePoster()
@@ -1593,7 +1624,7 @@ function kwSettings(){
  if(last>=2026&&!archives.includes(2026)&&s.met<=wrapDay)archives.push(2026)
  popup('Ayarlar','<div class="pad kwSettings">'+btn(wrapTest?'31 Aralık testini bitir':'Wrapped günü testi · 31 Aralık','toggleYearTest()','kwEntry')+
  btn('Wrapped video testi','kdWrapped()','soft')+
- (KW_MAPS_KEY?'<label><input type="checkbox" onchange="kwOpt(this.checked)" '+(kwAllowed()?'checked':'')+'> Mekân fotoğraflarını Google Maps’ten getir</label><small>Wrapped açıldığında ilk üç mekânın adı Google’a gönderilir.</small>':'')+
+ '<label><input type="checkbox" onchange="kwOpt(this.checked)" '+(kwAllowed()?'checked':'')+'> Mekân fotoğraflarını otomatik getir</label><small>Wrapped açıldığında ilk üç mekânın adı fotoğraf araması için Google Maps’e gönderilir. Kullanılabilir fotoğraf bulunamazsa o mekândaki anılarınız gösterilir. <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer">Google Maps koşulları</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Gizlilik</a></small>'+
  archives.map(n=>btn('Wrapped '+n,n===2026?'playYear()':"kdWrapped('"+n+"-12-31')",'soft')).join('')+
  btn('Hesap ve güvenlik','accountPanel()','soft')+btn('‹ Profil','settings()','soft')+'</div>')
 }
