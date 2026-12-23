@@ -673,6 +673,26 @@ dialog.kdNotify[open]::backdrop{display:block!important;background:#240f214d;bac
 .kdNotify .later{background:none;color:#806671;font-size:15px;margin-top:3px}
 @keyframes kdUp{from{opacity:0;transform:translateY(10px) scale(.97)}}
 @media(prefers-reduced-motion:reduce){dialog.kdNotify[open]{animation:none}}
+nav .kdTestControl{width:49%;display:flex;align-items:center;justify-content:center;color:#7a1840;background:#ffecf1;border-radius:19px;font-size:clamp(11px,3.3vw,14px)}
+nav .kdTestControl:last-child{color:white;background:#bd224a}
+main>.kdYearCard{isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:clamp(3px,1cqh,10px);width:100%;position:relative;overflow:hidden;background:#23051d;color:#ffeff6;text-align:left;border:0;box-shadow:0 6px 16px #62042e26}
+main>.kdYearCard:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#23051d 32%,#23051dcc 46%,transparent 72%),url(./kd-wrapped-2026.webp) right 36%/55% auto no-repeat}
+.kdYearCard .kdCap,.kdLaunch .kdCap{color:#ffccb0;font:750 10px/1.2 system-ui;letter-spacing:.16em}
+.kdYearCard strong{font:italic 700 clamp(21px,4.8cqh,38px)/1 Georgia,serif;letter-spacing:-.04em}
+.kdYearCard .kdWatch{font:700 clamp(12px,2.1cqh,16px)/1.25 system-ui}
+.kdYearCard .kdWatch:before{content:'▶';font-size:.75em;margin-right:7px}
+dialog.kdLaunch[open]{isolation:isolate;overflow:hidden;background:#20051e;color:#fff9f4;width:min(91vw,410px);height:min(131vw,76dvh,560px);max-height:calc(var(--vh,100dvh) - 36px);padding:0;border:1px solid #fff2;border-radius:30px;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:0 25px 70px #26022160;animation:kdUp .36s ease-out}
+dialog.kdLaunch::backdrop{background:#19091ada;backdrop-filter:blur(10px)}
+.kdLaunch:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#1c031a 7%,#1c031af5 28%,transparent 62%),url(./kd-wrapped-2026.webp) center top/100% auto no-repeat;animation:kdDrift 8s ease-in-out infinite alternate}
+@keyframes kdDrift{to{transform:scale(1.055) rotate(-2deg)}}
+.kdLaunch .kdDismiss{position:absolute;right:13px;top:13px;color:white;background:#1c061b99;border:1px solid #fff5;border-radius:50%;width:40px;height:40px;min-height:40px;padding:0;font:24px/1 system-ui}
+.kdLaunch .kdCopy{padding:0 20px clamp(18px,4dvh,32px)}
+.kdLaunch h2{color:inherit;font:italic 700 clamp(32px,9.6vw,48px)/1.02 Georgia,serif;letter-spacing:-.05em;margin:10px auto}
+.kdLaunch p{color:#ffdae8;font-size:14px;line-height:1.35;margin:0 auto 19px;max-width:28ch}
+.kdLaunch .kdPlay{background:#ffefd9;color:#43092a;width:100%;min-height:48px;font-weight:800;border-radius:99px}
+.kdLaunch .kdPlay:active,.kdYearCard:active{transform:scale(.985)}
+@media(max-height:650px){main>.kdYearCard{gap:3px;padding-block:4px}.kdYearCard strong{font-size:20px}.kdLaunch p{display:none}.kdLaunch h2{margin:6px auto 14px}}
+@media(prefers-reduced-motion:reduce){dialog.kdLaunch[open],.kdLaunch:before{animation:none}}
 </style><button hidden id=connection onclick="refreshDate()"></button><header></header><main><section class=card>KaramDate · Bu önizleme açılmıyorsa mobil bağlantıyı kullan.</section></main><nav></nav><dialog></dialog><div hidden id=toast></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
@@ -805,7 +825,7 @@ function demo(){let d=now();return {users:[{name:'Alperen',birth:'2005-04-07'},{
 function msg(t){let el=$('#toast');(dlg.open?dlg:document.body).append(el);el.textContent=t;el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,3200)}
 function popup(title,h){dlg.className="";document.body.append($('#toast'));dlg.innerHTML='<div class=row><h2>'+title+'</h2>'+btn('×','dlg.close()','arrow')+'</div>'+h;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
 function jump(d){day=d;month=d.slice(0,7);tab=0;render()}
-function view(n){dlg.close();tab=n;render();if(n===4&&s.letters?.some(l=>l.by!==i&&!l.read))send({type:'seen',count:s.letters.length})}
+function view(n){if(wrapTest){toggleYearTest()}dlg.close();tab=n;render()}
 const recoveryLink=location.hash.includes('type=recovery')||new URLSearchParams(location.search).has('recover')
 let photoIDs=new Map(),missingFiles=false,writing=false,pendingRefresh=false,readTask,avatarDraft
 function badge(n){
@@ -848,12 +868,84 @@ function kwReadImage(id){
  }).finally(()=>kwPending.delete(id)))
  return kwPending.get(id)
 }
-async function kdWrapped(end=now()){
+const wrapDay='2026-12-31',wrapRelease=Date.parse(wrapDay+'T08:00:00+03:00'),wrapEnd=Date.parse('2027-01-01T00:00:00+03:00')
+let wrapTest=null,wrapPanelDue=false,wrapLast=false
+const wrapMemory=new Set()
+function wrapLive(t=Date.now()){return t>=wrapRelease&&t<wrapEnd}
+function wrapKey(flag){return ['kd','2026',account,room,flag].join(':')}
+function wrapHas(flag){
+ const key=wrapKey(flag)
+ try{if(localStorage.getItem(key)==='1')return true}catch{}
+ return wrapMemory.has(key)
+}
+function wrapRemember(flag){
+ const key=wrapKey(flag)
+ wrapMemory.add(key)
+ try{localStorage.setItem(key,'1')}catch{}
+}
+let wrapSending=false
+async function syncWrap(){
+ if(wrapSending||wrapTest||!account||!room||!s.notifyV1||!wrapHas('opened')||wrapHas('synced')||Date.now()<wrapRelease)return
+ const owner=wrapKey('opened')
+ wrapSending=true
+ try{
+  const result=await api({type:'wrappedOpened',year:2026})
+  if(result.ok&&owner===wrapKey('opened'))wrapRemember('synced')
+ }catch{}finally{wrapSending=false}
+}
+function wrapCard(){
+ return '<button type="button" class="hero kdYearCard" onclick="playYear()"><span class=kdCap>'+(wrapTest?'TEST · 31 ARALIK':'KARAMDATE · 2026')+'</span><strong>2026 Wrapped</strong><span class=kdWatch>Yılınızı izle</span></button>'
+}
+function playYear(){
+ if(!wrapTest&&Date.now()<wrapRelease)return
+ kdWrapped(wrapDay,!wrapTest).catch(()=>msg('Wrapped açılamadı. Tekrar dene.'))
+}
+function showYearPanel(){
+ if(!pair()||!s.met||document.hidden||$('#kdSplash')||dlg.open||document.documentElement.hasAttribute('data-block'))return
+ if(!wrapTest&&(!account||!room||!wrapLive()||wrapHas('shown')||wrapHas('opened')||s.notifyV1?.wrappedOpened||s.notifyV1?.panelShown))return
+ if(wrapTest&&!wrapPanelDue)return
+ dlg.className='kdLaunch'
+ dlg.setAttribute('aria-labelledby','kdReleaseTitle')
+ dlg.innerHTML='<button class=kdDismiss aria-label="Kapat" onclick="dlg.close()">×</button><div class=kdCopy><span class=kdCap>'+(wrapTest?'TEST · 31 ARALIK 2026':'KARAMDATE · 2026')+'</span><h2 id=kdReleaseTitle>2026 Wrapped’in<br>yayınlandı</h2><p>Birlikte geçirdiğiniz yılı, en güzel anlarıyla yeniden yaşayın.</p><button class=kdPlay onclick="playYear()">▶ &nbsp; Şimdi izle</button></div>'
+ dlg.showModal()
+ if(wrapTest)wrapPanelDue=false
+ else{
+  wrapRemember('shown')
+  if(s.notifyV1)api({type:'wrappedPanelShown',year:2026}).catch(()=>{})
+ }
+}
+function toggleYearTest(){
+ if(wrapTest){
+  ;({day,month,tab}=wrapTest)
+  wrapTest=null;wrapPanelDue=false
+ }else{
+  wrapTest={day,month,tab}
+  day=wrapDay;month='2026-12';tab=0;wrapPanelDue=true
+ }
+ dlg.close();render()
+}
+function yearTick(){
+ if(!ready||!pair()||!s.met||document.hidden||dlg.open||$('#kdSplash')||!account||!room||document.documentElement.hasAttribute('data-block'))return
+ if(wrapTest){showYearPanel();return}
+ if(tab===0&&wrapLast!==wrapLive())render()
+ if(pendingNotes||pendingRoute){openIncoming();return}
+ showYearPanel()
+ syncWrap()
+}
+for(const e of ['pageshow','kd-intro-end','online','resize'])window.addEventListener(e,()=>setTimeout(yearTick,30))
+document.addEventListener('visibilitychange',()=>setTimeout(yearTick,50))
+dlg.addEventListener('close',()=>setTimeout(yearTick,30))
+setInterval(yearTick,10000)
+async function kdWrapped(end=now(),published=false){
  if(!pair()||!s.met)return msg('Önce eşleşip tanışma tarihinizi ekleyin.')
  const data=s,stats=kdYear(data,end),{events,year}=stats,frames=[],missing=[]
  const slots=events.map(e=>({e,items:(e.notes||[]).flatMap(note=>(note?.photos||[]).map((src,j)=>({src,id:kwMediaKeys.get(note.photos)?.[j],list:note.photos,j})))}))
  const total=slots.reduce((n,p)=>n+p.items.length,0)
+ dlg.removeAttribute('aria-labelledby')
  const story=kwPlay(end,stats,frames,total)
+ if(published&&story.active()&&!wrapTest&&Date.now()>=wrapRelease){
+  wrapRemember('opened');syncWrap()
+ }
  const active=()=>story.active()&&s===data
  const targets=slots.flatMap(({items,e},idx)=>items.map((item,j)=>({...item,e,idx,order:j})))
  const queue=targets.slice().sort((a,b)=>Number(b.idx===0)-Number(a.idx===0)||a.order-b.order||a.idx-b.idx)
@@ -1481,11 +1573,13 @@ function kwPlay(end,stats,photos,total){
  }
 }
 function kwSettings(){
- const y=+now().slice(0,4),last=y-(now().endsWith('-12-31')?0:1)
+ const y=+now().slice(0,4),last=y-(now().endsWith('-12-31')&&(y!==2026||wrapLive())?0:1)
  let archives=Array.from(new Set(s.events.filter(x=>x.status==='done').map(x=>Number(x.day.slice(0,4))).filter(n=>n>0&&n<=last))).sort((a,b)=>b-a)
- popup('Ayarlar','<div class="pad kwSettings">'+btn('Wrapped Test','kdWrapped()','kwEntry')+
+ if(last>=2026&&!archives.includes(2026)&&s.met<=wrapDay)archives.push(2026)
+ popup('Ayarlar','<div class="pad kwSettings">'+btn(wrapTest?'31 Aralık testini bitir':'Wrapped günü testi · 31 Aralık','toggleYearTest()','kwEntry')+
+ btn('Wrapped video testi','kdWrapped()','soft')+
  (KW_MAPS_KEY?'<label><input type="checkbox" onchange="kwOpt(this.checked)" '+(kwAllowed()?'checked':'')+'> Mekân fotoğraflarını Google Maps’ten getir</label><small>Wrapped açıldığında ilk üç mekânın adı Google’a gönderilir.</small>':'')+
- archives.map(n=>btn('Wrapped '+n,"kdWrapped('"+n+"-12-31')",'soft')).join('')+
+ archives.map(n=>btn('Wrapped '+n,n===2026?'playYear()':"kdWrapped('"+n+"-12-31')",'soft')).join('')+
  btn('Hesap ve güvenlik','accountPanel()','soft')+btn('‹ Profil','settings()','soft')+'</div>')
 }
 function settings(){
@@ -1585,6 +1679,7 @@ function refreshDate(){
  send({type:'read'})
 }
 async function send(a){
+ if(wrapTest&&a.type!=='read')return msg('Önce 31 Aralık testinden çık.')
  if(!ready)return
  if(navigator.onLine===false){bootError('İnternet bağlantısı yok.');return msg('Çevrimdışısın.')}
  if(a.type==='read'){
@@ -1657,19 +1752,38 @@ async function load(){
  try{channel=cloud.channel('kd47-'+account).on('postgres_changes',{event:'*',schema:'public',table:'kd47_signal',filter:'account=eq.'+account},()=>refreshDate()).subscribe()}catch{networkStatus('Anlık bağlantı bekleniyor.')}
 }
 
-let pendingNotes=new URLSearchParams(location.search).get('open')==='notes'
+const kdOpenQuery=new URLSearchParams(location.search)
+let pendingNotes=kdOpenQuery.get('open')==='notes',pendingRoute=['plans','wrapped2026','expired'].includes(kdOpenQuery.get('open'))?kdOpenQuery.get('open'):'',pendingRef=kdOpenQuery.get('ref')||''
 function openIncoming(){
- if(!pendingNotes||!pair()||!s.met||dlg.open||document.hidden||writing)return
- pendingNotes=false
- const latest=(s.letters||[]).slice().reverse().find(l=>l.by!==i)
- archive=!!latest&&latest.day<now()
+ if((!pendingNotes&&!pendingRoute)||!pair()||!s.met||dlg.open||document.hidden||writing||wrapTest||$('#kdSplash'))return
+ const route=pendingRoute,ref=pendingRef
+ pendingRoute='';pendingRef='';pendingNotes=false
+ if(kdOpenQuery.has('open')){
+  const u=new URL(location.href);u.searchParams.delete('open');u.searchParams.delete('ref');history.replaceState({},'',u)
+ }
+ if(route==='wrapped2026'){if(Date.now()>=wrapRelease)playYear();return}
+ if(route==='plans'){
+  tab=1;planPage=0;render()
+  const x=s.events.find(x=>String(x.id)===ref)
+  if(x&&['wait','ok'].includes(x.status))detail(x.id)
+  return
+ }
+ if(route==='expired'){msg('Açmadığın bir not artık erişilebilir değil.');return}
+ const incoming=(s.letters||[]).slice().reverse().filter(l=>l.by!==i)
+ const latest=ref?incoming.find(l=>l.id!=null&&String(l.id)===ref):incoming.find(l=>!l.read)||incoming[0]
+ if(!latest){msg('Bu not artık erişilebilir değil.');return}
+ archive=latest.day<now()
  msgPage=Math.max(0,(s.letters||[]).filter(l=>archive?l.day<now():l.day===now()).reverse().indexOf(latest))
  tab=4
  render()
- if(s.letters?.some(l=>l.by!==i&&!l.read))setTimeout(()=>send({type:'seen',count:s.letters.length}),250)
 }
 navigator.serviceWorker?.addEventListener('message',e=>{
- if(e.data==='kd-open-notes')pendingNotes=true
+ if(e.data==='kd-open-notes'||e.data?.type==='kd-route'){
+  const route=e.data==='kd-open-notes'?'notes':e.data.route
+  pendingNotes=route==='notes'
+  pendingRoute=['plans','expired','wrapped2026'].includes(route)?route:''
+  pendingRef=e.data.ref||''
+ }
  refreshDate()
 })
 if(navigator.serviceWorker)navigator.serviceWorker.getRegistration('./').then(r=>r?.active?.scriptURL===new URL('./sw.js',location.href).href?r.update():null).catch(()=>{})
@@ -1813,10 +1927,10 @@ async function perform(a){
  if(a.type!=='read'){dlg.close();if(a.type==='save'){day=a.day;month=day.slice(0,7);tab=0}if(a.type==='profile'&&!local){invite='';history.replaceState({},'',base)}}
  if(a.type==='feed')mealtime=performance.now()
  render()
- if(a.type==='read'&&pendingNotes&&!dlg.open&&!document.hidden&&!writing&&pair()&&s.met){openIncoming();return}
+ if(a.type==='read'&&(pendingNotes||pendingRoute)&&!dlg.open&&!document.hidden&&!writing&&pair()&&s.met){openIncoming();return}
  if(legacyServer)networkStatus('Sunucu eski · karamdate 0.5.0 gerekli')
  if(a.type==='letter'){msgPage=0;archive=false;mail();msg(a.when?'Notun planlandı.':'Notun gönderildi ♥')}
- if(a.type==='read'&&(s.letters?.length||0)>before){alertMail();if(tab===4&&s.letters.some(l=>l.by!==i&&!l.read))setTimeout(()=>send({type:'seen',count:s.letters.length}),250)}
+ if(!wrapTest&&a.type==='read'&&(s.letters?.length||0)>before)alertMail()
  if(a.type==='wear'||a.type==='demoWear'){boutique(a.item);msg('Dolabın güncellendi.')}
  if(a.type==='feed')msg(s.pet.used[i]===1&&s.pet.used[1-i]>0?'Havuç +5 XP · Birlikte besleme +10 XP':'Havuç verildi · +5 XP')
  if(a.type==='save')msg(a.day>now()?'Plan onaya gönderildi.':'Buluşma anılara kaydedildi.')
@@ -2046,7 +2160,8 @@ function bindDates(){
  }
 }
 function render(){
- kdSchedule()
+ setTimeout(yearTick,0)
+ if(!wrapTest)kdSchedule()
  if(tab!==0||!pair()||!s.met)stopReel()
  clearInterval(autoPic);
  stopPet()
@@ -2059,22 +2174,25 @@ function render(){
  m.innerHTML='<div class=welcome>'+hero('KARAMDATE','İki kalp,<br>bir takvim.','Anılarınız ve planlarınız bir arada.')+'<section class="card stack">'+(!s.users.length?(invite?'<h2>Davetin hazır ♥</h2>'+btn('Profili tamamla ve eşleş','profile(true)','primary')+transferButton()+btn('Davetten vazgeç','forgetLink()'):'<h2>Hoş geldin</h2>'+btn('Davet oluştur','profile(false)','primary')+btn('Daveti yapıştır','pasteInvite()','soft')):!pair()?'<h2>'+displayName(0)+', davetin hazır</h2>'+btn('Partnerini davet et','share()','primary')+btn('Davet mesajını kopyala','share(true)','soft')+'<small>Bağlantıyı yalnızca partnerinle paylaş. Eşleştiğinizde bağlantı geçersiz olur.</small>':'<h2>'+displayName(0)+' &amp; '+displayName(1)+'</h2>'+btn('Tanışma tarihini seç','meet()','primary'))+'</section></div>'
  if(invite&&!s.users.length&&!dlg.open&&!document.documentElement?.hasAttribute('data-block'))profile(true);return}
  navBar()
+ if(wrapTest){$('header').innerHTML='<div class=brand>Karam<b>Date</b></div><small>31 Aralık 2026 · Test</small>';$('nav').innerHTML=btn('31 Aralık testi · Çık','toggleYearTest()','kdTestControl')+btn('Paneli tekrar göster','wrapPanelDue=true;showYearPanel()','kdTestControl')}
  if(tab===3)return rabbit()
  if(tab===4)return mail()
  let all=[...s.events].sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time)),plans=all.filter(x=>x.status!=='done'),next=plans.find(x=>x.status==='ok'&&x.day>=now()),mem=all.filter(x=>x.status==='done')
  let top=(h)=>'<div class=row style="margin-bottom:18px"><h1>'+h+'</h1>'+btn(tab===1?'＋ Plan oluştur':'＋ Anı ekle','edit()','primary')+'</div>'
  if(tab===1){schedule(plans,top('Planlar'));return}
  if(tab===2){memoryView(mem,top('Anılar'));return}
-  let n=(Date.parse(now())-Date.parse(s.met))/86400000,first=month+'-01',start=(new Date(first).getUTCDay()+6)%7,count=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate(),cal=''
+  const calendarToday=wrapTest?wrapDay:now()
+ wrapLast=wrapLive()
+ let n=(Date.parse(now())-Date.parse(s.met))/86400000,first=month+'-01',start=(new Date(first).getUTCDay()+6)%7,count=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate(),cal=''
  let birth=d=>s.users.filter(u=>u.birth.slice(5)===d.slice(5))
  for(let k=-start;k<count;k++){let d=shift(first,k),items=all.filter(x=>x.day===d&&x.status!=='no'),mark=birth(d).length||d.slice(5)===s.met.slice(5)?'★':items.some(x=>x.status==='done')?'♥':items.length?'●':''
- cal+=k<0?'<span></span>':btn((k+1)+'<span class=dot>'+mark+'</span>',"jump('"+d+"')",(d===now()?'today ':'')+(d===day?'sel':''))}
+ cal+=k<0?'<span></span>':btn((k+1)+'<span class=dot>'+mark+'</span>',"jump('"+d+"')",(d===calendarToday?'today ':'')+(d===day?'sel':''))}
  let items=all.filter(x=>x.day===day),due=reminders(true),special=birth(day).length||day.slice(5)===s.met.slice(5)
  const summary=[special?'★ Özel gün':'',items.length?items.length+' kayıt · '+esc(items[0].title):''].filter(Boolean).join(' · ')
- m.innerHTML=hero('♥ &nbsp; '+displayName(0)+' & '+displayName(1),n?n+' gündür birlikte':'İlk gününüz',due.length?'<button style="color:white;padding:0;min-height:22px" onclick="planTo(0);view(1)">Anı bekleyen '+due.length+' buluşma ›</button>':next?'Sıradaki buluşmanız<br><b>'+esc(next.title)+' · '+fmt(next.day)+'</b>':'Bir sonraki buluşmanızı planlayın.')+
- (now().endsWith('-12-31')?btn('Yılınız hazır · Wrapped '+now().slice(0,4)+'  ↗','kdWrapped()','kwEntry'):'')+
- '<div class=grid><section class=card><div class=row><label class=monthPick>'+fmt(first,{month:'long',year:'numeric'})+' ⌄<input aria-label="Tarihe git" type=date value="'+day+'" onchange="if(this.value)jump(this.value)"></label><div class=row>'+btn('‹','move(-1)','arrow')+btn('Bugün','jump(now())','pink')+btn('›','move(1)','arrow')+'</div></div><div class=cal>'+['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(x=>'<small>'+x+'</small>').join('')+cal+'</div><div class=key><span>♥ Buluşma</span><span>● Plan</span><span>★ Özel gün</span></div></section><section class="card dayInfo"><div class=row><div><h2>'+fmt(day,{day:'numeric',month:'long'})+'</h2>'+(summary?btn(summary+' ›','daySheet()','dateTitle'):'<small>Henüz kayıt yok</small>')+'</div>'+(day<s.met?btn('Tanışma tarihi','meet()','soft'):btn(day>now()?'＋ Plan oluştur':'＋ Buluşma ekle','edit()','primary'))+'</div></section></div>'
- mountReel(mem)
+ m.innerHTML=(wrapTest||wrapLast?wrapCard():hero('♥ &nbsp; '+displayName(0)+' & '+displayName(1),n?n+' gündür birlikte':'İlk gününüz',due.length?'<button style="color:white;padding:0;min-height:22px" onclick="planTo(0);view(1)">Anı bekleyen '+due.length+' buluşma ›</button>':next?'Sıradaki buluşmanız<br><b>'+esc(next.title)+' · '+fmt(next.day)+'</b>':'Bir sonraki buluşmanızı planlayın.'))+
+ (now().endsWith('-12-31')&&now()!==wrapDay&&!wrapTest?btn('Yılınız hazır · Wrapped '+now().slice(0,4)+'  ↗','kdWrapped()','kwEntry'):'')+
+ '<div class=grid><section class=card><div class=row><label class=monthPick>'+fmt(first,{month:'long',year:'numeric'})+' ⌄<input aria-label="Tarihe git" type=date value="'+day+'" onchange="if(this.value)jump(this.value)"></label><div class=row>'+btn('‹','move(-1)','arrow')+btn('Bugün','jump(wrapTest?wrapDay:now())','pink')+btn('›','move(1)','arrow')+'</div></div><div class=cal>'+['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(x=>'<small>'+x+'</small>').join('')+cal+'</div><div class=key><span>♥ Buluşma</span><span>● Plan</span><span>★ Özel gün</span></div></section><section class="card dayInfo"><div class=row><div><h2>'+fmt(day,{day:'numeric',month:'long'})+'</h2>'+(summary?btn(summary+' ›','daySheet()','dateTitle'):'<small>Henüz kayıt yok</small>')+'</div>'+(wrapTest?btn('İzle','playYear()','primary'):day<s.met?btn('Tanışma tarihi','meet()','soft'):btn(day>now()?'＋ Plan oluştur':'＋ Buluşma ekle','edit()','primary'))+'</div></section></div>'
+ if(wrapTest||wrapLast)stopReel();else mountReel(mem)
 }
 let selectedMemory,album=[]
 function memoryView(mem,top){
@@ -2174,6 +2292,7 @@ function detail(id){
  popup(esc(x.title),'<div class=pad><div>'+fmt(x.day,{dateStyle:'long'})+' · '+x.time+'<p>'+esc(x.place)+'</p><small>'+status(x)+'</small></div>'+(x.status==='done'?notes(x)+btn('Notum ve fotoğraflarım','note('+id+')','primary'):x.status==='wait'&&i!==x.by?act('yes','Kabul et')+act('no','Reddet'):x.status==='ok'&&(x.day<now()||x.day===now()&&x.time<=clock().time)?act('done','Buluştuk, anılara ekle')+act('cancel','Buluşmadık'):x.status==='ok'||x.status==='wait'?act('cancel','Planı iptal et'):'')+btn(x.status==='done'?'Buluşmayı düzenle':'Planı düzenle','edit('+id+')','soft')+'</div>')
 }
 function edit(id){
+ if(wrapTest)return msg("Önce 31 Aralık testinden çık.")
  const x=get(id)||{day:tab===1?shift(now(),1):tab===2?now():day},mine=x.notes?.[i]
  photos=[...(mine?.photos||[])]
  popup('Buluşma ekle',`<form id="eventForm">
@@ -2295,6 +2414,30 @@ function readAll(title,value){
 }
 function readContribution(id,j){readAll(displayName(j),get(id).notes[j]?.body)}
 function letterPic(k){popup('Çizim', '<img style="width:100%;max-height:68dvh;object-fit:contain" src="'+s.letters[k].pic+'">')}
+// Only the visible card can acknowledge a note. Older servers support prefixes only.
+let visibleTimer,receiptBusy=false
+const viewedCards=new WeakSet()
+function noteVisible(l,k){
+ clearTimeout(visibleTimer)
+ if(!l||l.read||l.by===i||wrapTest)return
+ const card=m.querySelector('.envelope')
+ const owner=account,rev=version
+ visibleTimer=setTimeout(async()=>{
+  if(!card?.isConnected||!card.getClientRects().length||document.hidden||dlg.open||$('#kdSplash')||document.documentElement.hasAttribute('data-block')||tab!==4||account!==owner||version!==rev||s.letters?.[k]!==l||wrapTest)return
+  if(receiptBusy||writing||readTask){noteVisible(l,k);return}
+  viewedCards.add(l)
+  if(s.notifyV1&&l.id!=null){
+   receiptBusy=true
+   try{const r=await api({type:'seenOne',id:l.id})
+    if(r.ok&&owner===account&&s.letters?.[k]===l){l.read=true;navBar()}
+   }catch{}finally{receiptBusy=false}
+  }else{
+   let n=0
+   for(const x of s.letters){if(x.by!==i&&!x.read&&!viewedCards.has(x))break;n++}
+   if(n&&s.letters.slice(0,n).some(x=>x.by!==i&&!x.read))send({type:'seen',count:n})
+  }
+ },550)
+}
 function mail(){
  let arr=s.letters||[],today=arr.filter(l=>l.day===now()),count=today.filter(l=>l.by===i).length
  let rows=arr.filter(l=>archive?l.day<now():l.day===now()).reverse()
@@ -2303,6 +2446,7 @@ function mail(){
  m.innerHTML='<div class=mailBox><div class="row mailHead"><h1>'+(archive?'Arşiv':'Notlar')+'</h1>'+btn('Planlı','planned()','pink')+btn(archive?'Bugün':'Arşiv','archive=!archive;mailTo(0)','soft')+'</div>'+
  (!archive?'<div class="card paper"><h2>'+displayName(1-i)+' için bir not bırak</h2><p class=mut>'+(s.plus?'Premium · Sınırsız':Math.max(0,10-count)+' gönderim kaldı')+' · 00.00’da yenilenir</p>'+btn('＋ Yaz veya çiz','compose()','primary')+'</div>':'')+
  (!l?'<section class=card>'+(archive?'Önceki günlere ait notlar burada saklanır.':'Bugünün ilk notunu sen gönder.')+'</section>':'<section class="card envelope"><div class=row><b>'+displayName(l.by)+'</b><small>'+fmt(l.day)+' · '+l.time+'</small></div>'+(stickers.includes(l.sticker)?'<span class=loveSticker>'+l.sticker+'</span>':'')+(l.voice?btn('▶ Sesli not',"playVoice(this,'"+l.voice+"')",'soft'):'')+(l.pic?'<img class=drawing onclick="letterPic('+k+')" src="'+l.pic+'">':'')+'<div class=excerpt>'+esc(l.body)+'</div><div class=row><small>'+(l.by===i?(l.read?'Okundu':'Gönderildi'):'Sana gelen')+'</small>'+(l.body?btn('Tamamını oku','readAll(displayName('+l.by+'),s.letters['+k+'].body)','soft'):'')+'</div></section>')+pager(msgPage,rows.length,'mailTo')+'</div>'
+ noteVisible(l,k)
 }
 function fitScreen(){
  const root=document.documentElement,v=window.visualViewport
@@ -2400,14 +2544,15 @@ async function planned(){
  }catch(e){msg(e.message)}
 }
 async function cancelPlanned(id){try{await api({type:'cancelLater',id});planned()}catch(e){msg(e.message)}}
-const prefNames={notes:'Notlar ve çizimler',plans:'Planlar ve hatırlatmalar',memory:'Günün anısı',pet:'Tavşan bakımı',special:'Doğum günü ve yıl dönümü'}
+const prefNames={notes:'Notlar ve çizimler',plans:'Planlar ve hatırlatmalar',memory:'Günün anısı',pet:'Tavşan bakımı',special:'Özel günler ve Wrapped'}
 let kdAskDue=true,kdAskTimer,kdAsking=false,kdPushBusy=false,kdVisit=0
 function kdSchedule(){
  if(!kdAskDue||kdAsking||kdPushBusy||document.hidden)return
  clearTimeout(kdAskTimer);kdAskTimer=setTimeout(kdCheck,350)
 }
 function kdEligible(){
- return ready&&account&&s.users?.[i]&&!local&&!document.hidden&&!document.documentElement.hasAttribute('data-block')&&!dlg.open&&!writing&&!$('#kdSplash')&&!$('#bootText')&&!kdPushBusy
+ if(wrapLive()&&pair()&&s.met&&!wrapHas('shown')&&!wrapHas('opened')&&!s.notifyV1?.panelShown&&!s.notifyV1?.wrappedOpened)return false
+ return !wrapTest&&ready&&account&&s.users?.[i]&&!local&&!document.hidden&&!document.documentElement.hasAttribute('data-block')&&!dlg.open&&!writing&&!$('#kdSplash')&&!$('#bootText')&&!kdPushBusy
 }
 async function kdPermissionMode(){
  if(iosBrowser())return 'install'
@@ -2469,7 +2614,7 @@ dlg.addEventListener('close',()=>{
 })
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(!kdPushBusy&&!dlg.classList.contains('kdNotify')){kdVisit++;kdAskDue=true}}
- else kdSchedule()
+ else {kdSchedule();if(tab===4&&ready&&pair()&&!dlg.open)mail()}
 })
 window.addEventListener('pageshow',kdSchedule)
 window.addEventListener('online',kdSchedule)
