@@ -885,7 +885,7 @@ function wrapRemember(flag){
 }
 let wrapSending=false
 async function syncWrap(){
- if(wrapSending||wrapTest||!account||!room||!s.notifyV1||!wrapHas('opened')||wrapHas('synced')||Date.now()<wrapRelease)return
+ if(wrapSending||wrapTest||!account||!room||!wrapHas('opened')||wrapHas('synced')||Date.now()<wrapRelease)return
  const owner=wrapKey('opened')
  wrapSending=true
  try{
@@ -900,9 +900,24 @@ function playYear(){
  if(!wrapTest&&Date.now()<wrapRelease)return
  kdWrapped(wrapDay,!wrapTest).catch(()=>msg('Wrapped açılamadı. Tekrar dene.'))
 }
+let panelClaim='',claimBusy=false
 function showYearPanel(){
  if(!pair()||!s.met||document.hidden||$('#kdSplash')||dlg.open||document.documentElement.hasAttribute('data-block'))return
- if(!wrapTest&&(!account||!room||!wrapLive()||wrapHas('shown')||wrapHas('opened')||s.notifyV1?.wrappedOpened||s.notifyV1?.panelShown))return
+ if(!wrapTest){
+  const key=wrapKey('shown')
+  if(!account||!room||!wrapLive()||wrapHas('shown')||wrapHas('opened')||s.notifyV1?.wrappedOpened)return
+  if(panelClaim!==key){
+   if(claimBusy||s.notifyV1?.panelShown)return
+   claimBusy=true
+   api({type:'wrappedPanelShown',year:2026}).then(r=>{
+    if(!r.ok||key!==wrapKey('shown'))return
+    if(!r.show){wrapRemember('shown');return}
+    panelClaim=key
+    if(!wrapTest)showYearPanel()
+   }).catch(()=>{}).finally(()=>{claimBusy=false})
+   return
+  }
+ }
  if(wrapTest&&!wrapPanelDue)return
  dlg.className='kdLaunch'
  dlg.setAttribute('aria-labelledby','kdReleaseTitle')
@@ -911,7 +926,7 @@ function showYearPanel(){
  if(wrapTest)wrapPanelDue=false
  else{
   wrapRemember('shown')
-  if(s.notifyV1)api({type:'wrappedPanelShown',year:2026}).catch(()=>{})
+  panelClaim=''
  }
 }
 function toggleYearTest(){
@@ -1812,6 +1827,12 @@ async function readRoute(session,rev){
  if(!response.ok)throw Error(String(response.status))
  const z=await response.json()
  if(!z?.same&&!Array.isArray(z?.s?.users))throw Error('veri biçimi')
+ if(z.s?.met&&z.s.users.length===2){
+  const r=z.s.kdReceipts
+  if(!z.s.notifyV1&&r)z.s.notifyV1={panelShown:!!r.panel?.[z.i],wrappedOpened:!!r.opened?.[z.i]}
+  delete z.s.kdReceipts
+  if(!z.s.notifyV1||(z.s.letters||[]).some(l=>l.id==null))throw Error('Bildirim bilgileri için Edge gerekli.')
+ }
  legacyServer=false
  return z
  }finally{clearTimeout(id)}
@@ -2424,7 +2445,9 @@ function noteVisible(l,k){
  const owner=account,rev=version
  visibleTimer=setTimeout(async()=>{
   if(!card?.isConnected||!card.getClientRects().length||document.hidden||dlg.open||$('#kdSplash')||document.documentElement.hasAttribute('data-block')||tab!==4||account!==owner||version!==rev||s.letters?.[k]!==l||wrapTest)return
-  if(receiptBusy||writing||readTask){noteVisible(l,k);return}
+  const bounds=card.getBoundingClientRect()
+  const visible=Math.min(bounds.bottom,window.innerHeight)-Math.max(0,bounds.top)
+  if(!bounds.height||visible<Math.min(100,bounds.height*.6)||receiptBusy||writing||readTask){noteVisible(l,k);return}
   viewedCards.add(l)
   if(s.notifyV1&&l.id!=null){
    receiptBusy=true
@@ -2438,6 +2461,14 @@ function noteVisible(l,k){
   }
  },550)
 }
+function resumeVisibleNote(){
+ if(!ready||tab!==4||!pair()||document.hidden||dlg.open||wrapTest)return
+ const arr=s.letters||[],l=arr.filter(l=>archive?l.day<now():l.day===now()).reverse()[msgPage]
+ if(l)noteVisible(l,arr.indexOf(l))
+}
+window.addEventListener('kd-intro-end',resumeVisibleNote)
+document.addEventListener('visibilitychange',resumeVisibleNote)
+dlg.addEventListener('close',resumeVisibleNote)
 function mail(){
  let arr=s.letters||[],today=arr.filter(l=>l.day===now()),count=today.filter(l=>l.by===i).length
  let rows=arr.filter(l=>archive?l.day<now():l.day===now()).reverse()
