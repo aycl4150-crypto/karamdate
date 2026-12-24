@@ -534,6 +534,10 @@ main .journal{height:calc(100% - 8px)}
 <style>
 .face,.portrait{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;object-fit:cover;background:#ffe4eb;color:#ac2450;flex:none}
 .avatar:has(.portrait){padding:0;overflow:hidden}.avatar .portrait{width:100%;height:100%}
+.kdAvatarSlot{position:relative;display:grid;place-items:center;flex:none;width:100%;height:100%;min-width:0;min-height:0;border-radius:inherit;overflow:hidden}
+.kdAvatarSlot .kdAvatarInitial{grid-area:1/1;font-weight:750;color:#ac2450}
+.kdAvatarSlot .portrait{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.avatar:has(.kdAvatarSlot){padding:0;overflow:hidden;display:grid;place-items:center}
 .identity{justify-content:flex-start;overflow-wrap:anywhere;margin:10px 0}
 #connection:not([hidden]){position:fixed;left:50%;transform:translateX(-50%);bottom:calc(68px + env(safe-area-inset-bottom));width:max-content;max-width:92vw;background:#6c2942;color:white;font-size:12px;padding:8px 13px;border-radius:18px;z-index:90}
 #faceInput[hidden]{display:none!important}
@@ -845,9 +849,37 @@ function jump(d){day=d;month=d.slice(0,7);tab=0;render()}
 function view(n){if(wrapTest){toggleYearTest()}dlg.close();tab=n;render()}
 const recoveryLink=location.hash.includes('type=recovery')||new URLSearchParams(location.search).has('recover')
 let photoIDs=new Map(),missingFiles=false,writing=false,pendingRefresh=false,readTask,avatarDraft
-function badge(n){
- const u=s.users[n]
- return u?.avatar?'<img src="'+u.avatar+'" alt="Profil fotoğrafı" class=portrait>':esc(Array.from(u?.name||'')[0]?.toLocaleUpperCase('tr'))
+// Persist only the signed-in user's own avatar, identified by the server's current media ID.
+const kdAvatarCacheKey='kdAvatarOwnV1'
+const kdAvatarImage=src=>typeof src==='string'&&src.length<=260000&&/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(src)
+const kdAvatarID=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id)
+function clearAvatarCache(){try{localStorage.removeItem(kdAvatarCacheKey)}catch{}}
+function readAvatarCache(owner,group,id){
+ if(!owner||!group||!kdAvatarID(id)){clearAvatarCache();return null}
+ try{
+  const raw=localStorage.getItem(kdAvatarCacheKey)
+  if(!raw)return null
+  const p=JSON.parse(raw)
+  if(p.account===owner&&p.room===group&&p.id===id&&kdAvatarImage(p.src))return p.src
+ }catch{}
+ clearAvatarCache();return null
+}
+function saveAvatarCache(owner,group,id,src){
+ if(!owner||!group||!kdAvatarID(id)||!kdAvatarImage(src))return
+ try{localStorage.setItem(kdAvatarCacheKey,JSON.stringify({account:owner,room:group,id,src}))}catch{}
+}
+function avatarInitial(n){return esc(Array.from(s.users[n]?.name||'')[0]?.toLocaleUpperCase('tr')||'•')}
+function avatarContent(n){
+ const src=s.users[n]?.avatar
+ const initial=avatarInitial(n)
+ return '<span class="kdAvatarInitial" aria-hidden="true">'+initial+'</span>'+(kdAvatarImage(src)?'<img src="'+src+'" alt="Profil fotoğrafı" class="portrait" onerror="this.remove()">':'')
+}
+function badge(n){return '<span class="kdAvatarSlot" data-kd-avatar="'+n+'">'+avatarContent(n)+'</span>'}
+function refreshAvatarBadge(n){
+ for(const el of document.querySelectorAll('[data-kd-avatar="'+n+'"]')){
+  if(el.closest('#photoLabel')&&avatarDraft!==undefined)continue
+  el.innerHTML=avatarContent(n)
+ }
 }
 // Places requests are made by the authenticated Edge Function; no API key in the browser.
 const kwPlaceKey=label=>label.trim().replace(/\s+/g,' ').toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('ı','i').replace(/[^a-z0-9]+/g,' ').trim()||label
@@ -1885,6 +1917,7 @@ async function authenticate(ev){
  }catch(e){info.textContent=e.message}
 }
 async function logout(){
+ ready=false;clearAvatarCache();files.clear()
  try{const reg=await navigator.serviceWorker?.getRegistration('./');const sub=await reg?.pushManager?.getSubscription();if(sub)await sub.unsubscribe()}catch{}
  
  ready=false;sessionStorage.removeItem('kdInvite');files.clear()
@@ -1896,9 +1929,10 @@ async function load(){
  if(!window.supabase){m.textContent='Bağlantı kurulamadı. İnterneti kontrol edip sayfayı yenile.';return}
  cloud=window.supabase.createClient('https://hznzqgxzvuffhuvjzaaz.supabase.co','sb_publishable_XuuVq4cpqsjQi8NRi8Hffw_mioSESVI',{auth:{storageKey:'karamdate47'}})
  const {data:{session}}=await cloud.auth.getSession()
- if(!session){loginScreen();if(recoveryLink)msg('Bağlantı geçersiz. Yeni bağlantı iste.');return}
+ if(!session){clearAvatarCache();loginScreen();if(recoveryLink)msg('Bağlantı geçersiz. Yeni bağlantı iste.');return}
  account=session.user.id;activeSession=session
- cloud.auth.onAuthStateChange((event,z)=>{if(z?.user.id===account)activeSession=z;else if(ready){activeSession=null;ready=false;location.reload()}})
+ try{const raw=localStorage.getItem(kdAvatarCacheKey);if(raw&&JSON.parse(raw)?.account!==account)clearAvatarCache()}catch{clearAvatarCache()}
+ cloud.auth.onAuthStateChange((event,z)=>{if(z?.user.id===account)activeSession=z;else if(ready){activeSession=null;ready=false;clearAvatarCache();files.clear();location.reload()}})
  m.innerHTML='<section class="card stack"><span id=bootText role=status>Takvimin açılıyor…</span>'+btn('Yeniden dene','location.reload()','soft')+btn('Çıkış yap','logout()')+'</section>'
  ready=true
  setTimeout(()=>{const el=$('#bootText');if(el&&!bootFailed)el.textContent='Takvim için ikinci bağlantı yolu deneniyor…'},8000)
@@ -2004,31 +2038,59 @@ async function api(a,rev=version){
  if(data.api!==48)throw Error('Supabase karamdate fonksiyonunu 0.5.0 sürümüne güncelle.')
  return data
 }
-async function hydrate(z){
- const refs=[]
- for(const u of z.s.users)if(u.avatar)refs.push([u,"avatar",u.avatar])
+async function hydrate(z,submittedAvatar){
+ const refs=[],own=z.s.users[z.i],avatarId=own?.avatar,owner=account,group=z.room
+ const cached=readAvatarCache(owner,group,avatarId)
+ if(cached&&!files.has(avatarId))files.set(avatarId,cached)
+ // A successful profile update already confirms the ID of the uploaded photo.
+ if(kdAvatarID(avatarId)&&kdAvatarImage(submittedAvatar))files.set(avatarId,submittedAvatar)
+ if(kdAvatarID(avatarId)&&kdAvatarImage(files.get(avatarId))&&cached!==files.get(avatarId))saveAvatarCache(owner,group,avatarId,files.get(avatarId))
+ for(const u of z.s.users)if(u.avatar)refs.push([u,'avatar',u.avatar])
  for(const e of z.s.events)for(const n of e.notes)if(n){kwMediaKeys.set(n.photos,n.photos.slice());n.photos.forEach((id,j)=>refs.push([n.photos,j,id]))}
  for(const l of z.s.letters||[])if(l.pic)refs.push([l,'pic',l.pic])
  const used=new Set(refs.map(r=>r[2]))
  for(const id of files.keys())if(!used.has(id))files.delete(id)
- const ids=[...used].filter(id=>!files.has(id))
+ const ownMissing=!!avatarId&&!files.has(avatarId)
+ const ids=[...used].filter(id=>!files.has(id)&&id!==avatarId),hasOther=ids.length>0
  for(const [obj,k,id] of refs)obj[k]=files.get(id)||placeholder
- if(!ids.length){missingFiles=false;return}
+ if(!ids.length&&!ownMissing){missingFiles=false;return}
  const target=z.s
+ const active=()=>s===target&&ready&&account===owner&&room===group
  setTimeout(async()=>{
- if(s!==target||!ready)return
- await Promise.all(Array.from({length:Math.min(4,ids.length)},async()=>{
- while(ids.length&&s===target&&ready){
- try{const id=ids.pop(),src=await kwReadImage(id)
- if(!/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(src))throw Error('Görsel alınamadı. Tekrar dene.')
- files.set(id,src)}catch{ /* retry missing media on the next read */ }
- }}))
- if(s!==target||!ready)return
- missingFiles=refs.some(r=>!files.has(r[2]))
- if(missingFiles)networkStatus('Bazı görseller eksik · Yeniden dene')
- for(const [obj,k,id] of refs)obj[k]=files.get(id)||placeholder
- if(!dlg.open&&!document.hidden&&tab!==3)render()
- else if(dlg.open||document.hidden)missingFiles=true
+  if(!active())return
+  // Start the avatar before other media and update only its visible elements on arrival.
+  async function loadOwn(){
+   if(!ownMissing)return
+   try{
+    const src=await kwReadImage(avatarId)
+    if(!active())return
+    if(!kdAvatarImage(src))throw Error('Profil fotoğrafı alınamadı.')
+    files.set(avatarId,src)
+    for(const [obj,k,id] of refs)if(id===avatarId)obj[k]=src
+    saveAvatarCache(owner,group,avatarId,src)
+    refreshAvatarBadge(z.i)
+   }catch{}
+  }
+  const avatarTask=loadOwn()
+  const workers=Promise.all(Array.from({length:Math.min(ownMissing?3:4,ids.length)},async()=>{
+   while(ids.length&&active()){
+    try{const id=ids.pop(),src=await kwReadImage(id)
+     if(!active())return
+     if(!/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(src))throw Error('Görsel alınamadı.')
+     files.set(id,src)
+    }catch{}
+   }
+  }))
+  await Promise.all([avatarTask,workers])
+  if(!active())return
+  missingFiles=refs.some(r=>!files.has(r[2]))
+  if(missingFiles)networkStatus('Bazı görseller eksik · Yeniden dene')
+  for(const [obj,k,id] of refs)obj[k]=files.get(id)||placeholder
+  refreshAvatarBadge(z.i)
+  if(!hasOther)return
+  // Preserve the existing refresh behavior for other media without restarting the rabbit.
+  if(!dlg.open&&!document.hidden&&tab!==3)render()
+  else if(dlg.open||document.hidden)missingFiles=true
  },0)
 }
 async function perform(a){
@@ -2057,10 +2119,10 @@ async function perform(a){
  if(!ready)return
  networkStatus('')
  if(z.deleted){await logout();return}
- if(z.detached){sessionStorage.removeItem('kdInvite');location.replace(base);location.reload();return}
+ if(z.detached){clearAvatarCache();files.clear();sessionStorage.removeItem('kdInvite');location.replace(base);location.reload();return}
  if(z.same){openIncoming();return}
  if(!ready)return
- if(room&&room!==z.room){files.clear();location.replace(base);location.reload();return}
+ if(room&&room!==z.room){clearAvatarCache();files.clear();location.replace(base);location.reload();return}
  if(z.s.users.length){
  if(invite&&a.type==='read'){
  const own=invite.split('-')[0]===z.room
@@ -2071,7 +2133,7 @@ async function perform(a){
  
  const mediaIndex=new Map(z.s.events.map(e=>[e.id,e.notes[z.i]?.photos?.slice()]))
  if(demoCoins&&z.s.demoWallet)Object.assign(petState(z.s),z.s.demoWallet)
- await hydrate(z)
+ await hydrate(z,a.type==='updateProfile'?a.avatar:undefined)
  if(a.type==='read'&&dlg.open&&z.room===room&&version>=0){pendingRefresh=true;return}
  photoIDs=mediaIndex
  ;({s,i,room,version}=z)
